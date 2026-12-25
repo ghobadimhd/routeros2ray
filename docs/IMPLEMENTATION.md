@@ -25,7 +25,7 @@ A **provider** is a path to the internet. A profile can use one provider or bala
 1. The browser sends the draft to `POST /apply`. The service checks the revision to avoid overwriting changes from another tab.
 2. The service checks the fields, ports and provider choices. It creates `/config/.candidate.json` and runs `xray run -test`. A failed check leaves the current Xray process running.
 3. If the check passes, the service stops the old process and starts Xray with the new file. It tries to open each local TCP port.
-4. If the ports open, the service saves `studio.json` and keeps the previous setup in `studio.previous`. If startup fails, the service tries to start the previous setup again.
+4. If the ports open, the service saves `routeros2ray.json` and keeps the previous setup in `routeros2ray.previous`. If startup fails, the service tries to start the previous setup again.
 
 A port check tells you that the local service is ready. Test a real website through the proxy to check the remote server and the provider.
 
@@ -40,7 +40,7 @@ The app can also run `POST /restart` and `POST /restore`. `GET /state` returns t
 | Location | Purpose |
 | --- | --- |
 | `cmd/routeros2ray/` | Start the service or print the offline HTML page. |
-| `internal/studio/` | Build Xray settings, manage the process, save files and report errors. |
+| `internal/service/` | Build Xray settings, manage the process, save files and report errors. |
 | `internal/webui/` | HTML, CSS and JavaScript. Go embeds these files in the binary. |
 | `tests/` | Browser logic tests. Go tests are next to the Go code. |
 | `routeros/` | Scripts for manual use in WinBox. |
@@ -57,7 +57,7 @@ The app imports supported parts of a configuration. It skips unsupported transpo
 
 The USB folder stores private credentials. A hidden file starts with a dot. To list it in RouterOS, use `/file/print show-hidden where name~"candidate"`. Do not share the contents. The service logs a short error category instead of the full Xray output.
 
-A new setup has no providers, server profiles, or listeners. Old Studio settings are upgraded when loaded. The old built-in providers become ordinary editable records and keep their existing source IPs and RouterOS routing tables. An old pair balance setting now means all configured providers.
+A new setup has no providers, server profiles, or listeners. Old setup files are upgraded when loaded. The service still reads `studio.json` and writes `routeros2ray.json`. The old built-in providers become ordinary editable records and keep their existing source IPs and RouterOS routing tables. An old pair balance setting now means all configured providers.
 
 ## How listener routing works
 

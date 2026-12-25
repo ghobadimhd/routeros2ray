@@ -62,7 +62,7 @@ async function change(action){
  if(busy||action==='apply'&&!valid())return;
  busy=true;$('apply').disabled=true;note('Checking the configuration and starting Xray…');
  try{
-  const result=await fetch('/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-DLX':'1'},body:JSON.stringify({revision,settings:action==='apply'?cfg:{}})});
+  const result=await fetch('/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-RouterOS2Ray':'1'},body:JSON.stringify({revision,settings:action==='apply'?cfg:{}})});
   if(!result.ok)throw Error(await result.text());
   await refresh();note('Xray is running. Test a route to check connectivity.');
  }catch(e){note(e.message,true)}
@@ -94,7 +94,7 @@ function describeChanges(){
 }
 function exportSetup(){
  if(!valid())return;
- const a=document.createElement('a');a.download='lte-studio.json';a.href=URL.createObjectURL(new Blob([JSON.stringify({studio:settingsVersion,settings:cfg},null,2)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+ const a=document.createElement('a');a.download='routeros2ray.json';a.href=URL.createObjectURL(new Blob([JSON.stringify({routeros2ray:settingsVersion,settings:cfg},null,2)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
  note('Setup exported. Keep this private file. Restore it later from Settings, or import it in the router UI and choose Apply & restart.');
 }
 $('apply').onclick=()=>{
@@ -175,7 +175,7 @@ async function testPaths(id){
  $('testRows').textContent='Testing '+p.name+' through '+providerLabel(p)+'…';
  $('results').showModal();
  try{
-  const result=await fetch('/test',{method:'POST',headers:{'Content-Type':'application/json','X-DLX':'1'},body:JSON.stringify({revision,settings:cfg,profile:id})});
+  const result=await fetch('/test',{method:'POST',headers:{'Content-Type':'application/json','X-RouterOS2Ray':'1'},body:JSON.stringify({revision,settings:cfg,profile:id})});
   if(!result.ok)throw Error(await result.text());
   const results=await result.json();
   if(p!==profileBy(id))return;
@@ -196,7 +196,7 @@ async function runSpeed(title,body,label){
  $('testRows').textContent=label;
  $('results').showModal();
  try{
-  const result=await fetch('/speed',{method:'POST',headers:{'Content-Type':'application/json','X-DLX':'1'},body:JSON.stringify({revision,settings:cfg,...body})});
+  const result=await fetch('/speed',{method:'POST',headers:{'Content-Type':'application/json','X-RouterOS2Ray':'1'},body:JSON.stringify({revision,settings:cfg,...body})});
   if(!result.ok)throw Error(await result.text());
   const data=await result.json();
   const rows=Array.isArray(data)?data:[data];
@@ -249,7 +249,7 @@ async function explainRoute(index=selected){
   const port=cfg.listeners[index].port;
   display('Checking Xray rules…');
   try{
-   const res=await fetch('/explain',{method:'POST',headers:{'Content-Type':'application/json','X-DLX':'1'},body:JSON.stringify({revision,settings:cfg,port,destination:host})});
+   const res=await fetch('/explain',{method:'POST',headers:{'Content-Type':'application/json','X-RouterOS2Ray':'1'},body:JSON.stringify({revision,settings:cfg,port,destination:host})});
    if(!res.ok)throw Error(await res.text());
    const result=await res.json();
    if(destinationValue(index).trim().toLowerCase()!==host)return;
@@ -277,9 +277,9 @@ function copyText(text){
 }
 function renderGuide(){
  const r=router();
- const checks=['/ip/address/print detail where interface="'+r.containerBridge+'"','/ip/firewall/filter/print detail where jump-target=dlx-forward','/ip/firewall/filter/print detail where comment="DLX drop other container forwarding"','/interface/veth/print detail where name="'+r.veth+'"','/routing/rule/print detail where interface="'+r.containerBridge+'"','/ip/firewall/filter/print detail where chain=dlx-forward','/ip/firewall/nat/print detail where comment~"Studio2"'];
+ const checks=['/ip/address/print detail where interface="'+r.containerBridge+'"','/ip/firewall/filter/print detail where jump-target=routeros2ray-forward','/ip/firewall/filter/print detail where comment="RouterOS2Ray drop other container forwarding"','/interface/veth/print detail where name="'+r.veth+'"','/routing/rule/print detail where interface="'+r.containerBridge+'"','/ip/firewall/filter/print detail where chain=routeros2ray-forward','/ip/firewall/nat/print detail where comment~"RouterOS2Ray"'];
  const block=(title,text)=>'<details open><summary>'+esc(title)+'</summary><pre class="cmdBlock" data-raw="'+esc(text)+'">'+highlightPlan(text)+'</pre></details>';
- $('routerGuide').innerHTML='<p>These commands use the deployed parameters from Settings. Back up the router. Use WinBox Safe Mode. Check the bridge, container addresses and firewall first.</p><pre>'+esc(checks.join('\n'))+'</pre>'+block('Install commands',installCommands())+block('Run commands',runCommands())+block('Configure rules commands',rulesCommands())+'<p>Keep '+esc(r.editorIP)+'/'+esc(prefixLen())+' for the editor and listeners. Check that the DLX firewall jumps precede FastTrack and that the LAN routing rule appears once. Configure rules is the most critical phase. If the drop rule is missing or the LAN rule is duplicated, restore the shared chain before provider commands.</p>'+paths().map(p=>'<details><summary>'+esc(p.name)+' · '+sourceIP(p)+' → '+esc(p.gateway)+'</summary><pre class="cmdBlock">'+highlightPlan(routerPlan(p,paths()))+'</pre></details>').join('')+'<h2>LAN clients</h2>'+cfg.listeners.map(l=>{
+ $('routerGuide').innerHTML='<p>These commands use the deployed parameters from Settings. Back up the router. Use WinBox Safe Mode. Check the bridge, container addresses and firewall first.</p><pre>'+esc(checks.join('\n'))+'</pre>'+block('Install commands',installCommands())+block('Run commands',runCommands())+block('Configure rules commands',rulesCommands())+'<p>Keep '+esc(r.editorIP)+'/'+esc(prefixLen())+' for the editor and listeners. Check that the RouterOS2Ray firewall jumps precede FastTrack and that the LAN routing rule appears once. Configure rules is the most critical phase. If the drop rule is missing or the LAN rule is duplicated, restore the shared chain before provider commands.</p>'+paths().map(p=>'<details><summary>'+esc(p.name)+' · '+sourceIP(p)+' → '+esc(p.gateway)+'</summary><pre class="cmdBlock">'+highlightPlan(routerPlan(p,paths()))+'</pre></details>').join('')+'<h2>LAN clients</h2>'+cfg.listeners.map(l=>{
   const policy=policyBy(l.policy),profile=profileBy(policy?.profile);
   const check='/ip/firewall/nat/print detail where chain=dstnat and dst-address='+r.lanAddress+' and to-addresses='+r.editorIP;
   return '<p>'+esc(l.name)+' · '+esc(l.protocol)+' · '+esc(r.lanAddress)+':'+esc(l.port)+' → '+esc(policy?.name||'Choose policy')+' → '+esc(profile?.name||'Choose profile')+' → '+esc(providerLabel(profile))+'</p><pre>'+esc(check)+'</pre>';

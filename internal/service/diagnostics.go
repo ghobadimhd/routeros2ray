@@ -1,4 +1,4 @@
-package studio
+package service
 
 import (
 	"bytes"
@@ -80,7 +80,7 @@ func missingXray(path string) error {
 	}
 	return nil
 }
-func (s *studio) validateFile(path string) error {
+func (s *service) validateFile(path string) error {
 	if err := missingXray(s.binary); err != nil {
 		return err
 	}
@@ -101,7 +101,7 @@ func (s *studio) validateFile(path string) error {
 }
 
 // Test a previously exported candidate, if present, without activating it.
-func (s *studio) checkSavedCandidate() {
+func (s *service) checkSavedCandidate() {
 	if err := missingXray(s.binary); err != nil {
 		log.Printf("Xray diagnostic: %s", err)
 	}
@@ -113,7 +113,7 @@ func (s *studio) checkSavedCandidate() {
 			return
 		}
 	}
-	assetDir := env("XRAY_LOCATION_ASSET", filepath.Dir(s.binary))
+	assetDir := env("XRAY_LOCATION_ASSET", "", filepath.Dir(s.binary))
 	for _, name := range []string{"geoip.dat", "geosite.dat"} {
 		if info, err := os.Stat(filepath.Join(assetDir, name)); err != nil || info.Size() == 0 {
 			log.Printf("Xray diagnostic: missing or empty %s", name)

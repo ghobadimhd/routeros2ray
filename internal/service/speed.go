@@ -1,4 +1,4 @@
-package studio
+package service
 
 import (
 	"bytes"
@@ -34,7 +34,7 @@ type speedResult struct {
 	Time         int64   `json:"time"`
 }
 
-func (s *studio) speedProfile(ctx context.Context, a Settings, id string) ([]speedResult, error) {
+func (s *service) speedProfile(ctx context.Context, a Settings, id string) ([]speedResult, error) {
 	profile, err := findProfile(a, id)
 	if err != nil {
 		return nil, err
@@ -51,7 +51,7 @@ func (s *studio) speedProfile(ctx context.Context, a Settings, id string) ([]spe
 	return out, nil
 }
 
-func (s *studio) speedProvider(ctx context.Context, a Settings, id string) (speedResult, error) {
+func (s *service) speedProvider(ctx context.Context, a Settings, id string) (speedResult, error) {
 	if _, err := a.providerIDs(); err != nil {
 		return speedResult{}, err
 	}
@@ -90,7 +90,7 @@ func findProfile(a Settings, id string) (Server, error) {
 
 // Start one loopback HTTP proxy per provider used by the profile. The caller
 // must run the returned stop function.
-func (s *studio) openProfileProxies(ctx context.Context, a Settings, profile Server) ([]string, []string, func(), error) {
+func (s *service) openProfileProxies(ctx context.Context, a Settings, profile Server) ([]string, []string, func(), error) {
 	config, err := buildConfig(Settings{Providers: a.Providers, Profiles: []Server{profile}, Policies: []Policy{{ID: "test", Name: "Test", Profile: profile.ID}}, Listeners: []Listener{{Name: "Test", Port: 2080, Protocol: "http", Policy: "test"}}, Iran: a.Iran, Ads: a.Ads}, s.listen)
 	if err != nil {
 		return nil, nil, nil, err
@@ -156,7 +156,7 @@ func (s *studio) openProfileProxies(ctx context.Context, a Settings, profile Ser
 	return addresses, providers, func() { stopDiagnostic(cmd) }, nil
 }
 
-func (s *studio) directClient(p Provider, a Settings) (*http.Client, error) {
+func (s *service) directClient(p Provider, a Settings) (*http.Client, error) {
 	roots, err := probeRoots()
 	if err != nil {
 		return nil, err

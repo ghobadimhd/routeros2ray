@@ -18,7 +18,7 @@ python3 scripts/deploy.py --phase install
 python3 scripts/deploy.py --phase run
 python3 scripts/deploy.py --phase rules
 python3 scripts/deploy.py --phase install run rules --apply
-python3 scripts/deploy.py --disk usb1-part1 --container-bridge br-dlx --lan-cidr 192.168.88.0/24
+python3 scripts/deploy.py --disk usb1-part1 --container-bridge br-routeros2ray --lan-cidr 192.168.88.0/24
 ```
 
 Each phase can be run again. Existing bridges, containers, mounts and rules are reused or updated. Duplicate managed rules are reduced to one. The image is copied only if it is missing, unless you pass `--force-copy`.
@@ -44,7 +44,7 @@ This example uses a hAP ax³ with RouterOS 7.25.3. It needs a LAN named `bridge`
 /ip/route/print detail where active
 /container/print
 /interface/veth/print
-/file/print where name="disk1/dlx-config"
+/file/print where name="disk1/routeros2ray-config"
 ```
 
 Check that container mode is on and the USB drive has at least 500 MiB free. Make sure ports 2080–2095 are free.
@@ -52,23 +52,25 @@ Check that container mode is on and the USB drive has at least 500 MiB free. Mak
 Use the mounted partition name. For example, if you see `usb1-part1`, replace every `disk1` in install.rsc and in these commands with `usb1-part1`. If the config folder is missing, create it once:
 
 ```routeros
-/file/add name=disk1/dlx-config type=directory
+/file/add name=disk1/routeros2ray-config type=directory
 ```
 
 Edit `adminIP` in install.rsc. Use the reserved LAN IP of your computer. The example uses 192.168.88.102. Only this IP can open the web app.
 
-The build creates `dist/VERSION/lte-studio-v2-VERSION.tar`. Upload that file to the USB drive as `lte-studio-v2.tar`, or use the deploy script. Upload the four `.rsc` files to the top level of WinBox Files.
+The build creates `dist/VERSION/routeros2ray-VERSION.tar`. Upload that file to the USB drive as `routeros2ray.tar`, or use the deploy script. Upload the four `.rsc` files to the top level of WinBox Files.
 
-**Updating an existing installation?** Keep the USB config folder. If the existing container works, you can update the image without reinstalling your rules. Copy `studio.json`, `studio.previous` (if present), and the previous image to your computer first. An old balanced listener becomes a policy whose profile uses all providers in the saved setup. If you already have Pishgaman or another provider saved, those connections can use it immediately after upgrade. Stop the container and wait for `S` (stopped). Run the following command using your actual disk name. Wait until extraction finishes and the status returns to `S`, then start the container and test it.
+**Updating an existing installation?** Keep the USB config folder. If the existing container works, you can update the image without reinstalling your rules. Copy `studio.json` or `routeros2ray.json`, the matching previous file if present, and the previous image to your computer first. The service still reads `studio.json` and the older `DLX_BIND` and `DLX_LISTEN` variables. An old balanced listener becomes a policy whose profile uses all providers in the saved setup. If you already have Pishgaman or another provider saved, those connections can use it immediately after upgrade. A container created before this rename may still be named `lte-studio-v2`. Use the name printed by `/container/print`. Stop the container and wait for `S` (stopped). Run the following command using your actual disk name and container name. Wait until extraction finishes and the status returns to `S`, then start the container and test it.
 
 ```routeros
-/container/repull [find where name=lte-studio-v2] file=usb1-part1/lte-studio-v2.tar
+/container/repull [find where name=lte-studio-v2] file=usb1-part1/routeros2ray.tar
 /container/print where name=lte-studio-v2
 ```
 
+New installs use the container name `routeros2ray`, the image name `routeros2ray.tar`, and the RouterOS2Ray comments in the generated commands. Do not run the new rule commands on a router that still has the older DLX or Studio2 rules until you have renamed those objects.
+
 For a new installation, continue below. Do not run install.rsc over an existing container.
 
-1. If the DLX network already exists, skip network.rsc. Otherwise check that 172.31.208.0/29 is free. Press Ctrl+X in WinBox Terminal to enter Safe Mode. Check for the <SAFE> prompt. Run the dry run first. If it reports an error, stop. Press Ctrl+D to undo Safe Mode changes.
+1. If the RouterOS2Ray network already exists, skip network.rsc. Otherwise check that 172.31.208.0/29 is free. Press Ctrl+X in WinBox Terminal to enter Safe Mode. Check for the <SAFE> prompt. Run the dry run first. If it reports an error, stop. Press Ctrl+D to undo Safe Mode changes.
 
 ```routeros
 /import file-name=network.rsc verbose=yes dry-run=yes
@@ -79,17 +81,17 @@ For a new installation, continue below. Do not run install.rsc over an existing 
 /ip/route/print detail where dst-address=0.0.0.0/0
 ```
 
-Confirm the main default routes did not change and check ordinary LAN internet access. If the DLX network already existed, enter Safe Mode now.
+Confirm the main default routes did not change and check ordinary LAN internet access. If the RouterOS2Ray network already existed, enter Safe Mode now.
 
 2. Check the installer and import it once. It adds a LAN-only port range, a management rule for your computer and the new container. Wait for extraction to finish.
 
 ```routeros
 /import file-name=install.rsc verbose=yes dry-run=yes
 /import file-name=install.rsc verbose=yes
-/container/print detail where name=lte-studio-v2
+/container/print detail where name=routeros2ray
 ```
 
-3. If the old dlx-xray container exists, record its start-on-boot value, then stop it and set start-on-boot=no. Both containers use veth-dlx and cannot run together. If the first LTE Studio editor exists, stop it too and disable its start-on-boot. Keep both old entries for recovery. Wait until the old Xray is stopped.
+3. If the old dlx-xray container exists, record its start-on-boot value, then stop it and set start-on-boot=no. Both containers use veth-routeros2ray and cannot run together. If the first LTE Studio editor exists, stop it too and disable its start-on-boot. Keep both old entries for recovery. Wait until the old Xray is stopped.
 
 ```routeros
 /container/stop [find where name=dlx-xray]
@@ -99,17 +101,17 @@ Confirm the main default routes did not change and check ordinary LAN internet a
 4. Start the new service. The app can migrate a supported earlier dual-LTE xray-production.json automatically. If there is no saved setup, the UI starts with no providers, profiles, or listeners.
 
 ```routeros
-/container/start [find where name=lte-studio-v2]
-/container/print detail where name=lte-studio-v2
+/container/start [find where name=routeros2ray]
+/container/print detail where name=routeros2ray
 /log/print where topics~"container"
 ```
 
 If Apply says the Xray executable is missing, or the log says a layer is missing, the editor can still open because the app process already started. Extract the image again, wait until extraction finishes, then start the container:
 
 ```routeros
-/container/repull [find where name=lte-studio-v2] file=usb1-part1/lte-studio-v2.tar
-/container/print where name=lte-studio-v2
-/container/start [find where name=lte-studio-v2]
+/container/repull [find where name=routeros2ray] file=usb1-part1/routeros2ray.tar
+/container/print where name=routeros2ray
+/container/start [find where name=routeros2ray]
 /log/print where topics~"container"
 ```
 
@@ -122,17 +124,17 @@ Version 4.0.7 and earlier created the container with its own `layer-dir`. On Rou
 Export your setup from Settings first and keep the USB config folder. The `/container/config` line is a global setting. Skip it if other containers need it.
 
 ```routeros
-/container/stop [find where name=lte-studio-v2]
-/container/print where name=lte-studio-v2
+/container/stop [find where name=routeros2ray]
+/container/print where name=routeros2ray
 ```
 
 Wait for `S` (stopped), then remove the container and wait until it is gone. Use your own disk and interface names.
 
 ```routeros
-/container/remove [find where name=lte-studio-v2]
+/container/remove [find where name=routeros2ray]
 /container/config/set layer-dir=""
-/container/add name=lte-studio-v2 file=usb1-part1/lte-studio-v2.tar interface=veth-dlx root-dir=usb1-part1/studio2-root mountlists=STUDIO2 envlists=STUDIO2ENV memory-max=268435456 start-on-boot=no logging=yes
-/container/print detail where name=lte-studio-v2
+/container/add name=routeros2ray file=usb1-part1/routeros2ray.tar interface=veth-routeros2ray root-dir=usb1-part1/routeros2ray-root mountlists=ROUTEROS2RAY envlists=ROUTEROS2RAYENV memory-max=268435456 start-on-boot=no logging=yes
+/container/print detail where name=routeros2ray
 ```
 
 Wait for extraction to finish, then start it. After at least 5 minutes, stop and start it once more to check that it no longer needs a repull.
@@ -146,16 +148,16 @@ curl --noproxy '' --proxy socks5h://192.168.88.1:2080 --max-time 25 -sS -o /dev/
 Repeat for the other configured ports. When satisfied, enable start-on-boot and press Ctrl+X to commit Safe Mode.
 
 ```routeros
-/container/set [find where name=lte-studio-v2] start-on-boot=yes
+/container/set [find where name=routeros2ray] start-on-boot=yes
 ```
 
 ## Rollback
 
-Stop the new container, wait for stopped, then import remove.rsc. If the previous Xray container existed, restore its original startup setting and start it. Only use remove-network.rsc if this was a fresh install and no other containers use the DLX network. Files on the USB drive stay available.
+Stop the new container, wait for stopped, then import remove.rsc. If the previous Xray container existed, restore its original startup setting and start it. Only use remove-network.rsc if this was a fresh install and no other containers use the RouterOS2Ray network. Files on the USB drive stay available.
 
 ```routeros
-/container/stop [find where name=lte-studio-v2]
-/container/print detail where name=lte-studio-v2
+/container/stop [find where name=routeros2ray]
+/container/print detail where name=routeros2ray
 ```
 
 ```routeros
@@ -168,7 +170,7 @@ The image uses the official Xray 26.12.22 ARM64 binary and compatible geo assets
 
 1. In **Providers**, choose **Add provider**. Enter the WAN interface, the router's IPv4 address on that interface, and the modem gateway. Use **Edit** to change these fields on the same page. Enter a free **Container source IPv4** address from 172.31.208.2 to 172.31.208.6. Each provider needs a different address. The table name stays the same when you edit the source. Keep 172.31.208.2 on the VETH for the editor and listeners.
 2. Open **Router commands**. Check the WAN address and gateway in WinBox. If the router already has the address, do not add it again. Run the setup block in Safe Mode. Check that the new route is active and that `immediate-gw` shows the intended interface.
-3. If the provider source is missing from `veth-dlx`, stop only the app container. Wait until it has stopped. The `address=` command replaces the full list, so keep every existing address. Start the app and return to the same browser tab. It keeps pending provider additions and edits across that reload. Make other draft changes after the container is back up.
+3. If the provider source is missing from `veth-routeros2ray`, stop only the app container. Wait until it has stopped. The `address=` command replaces the full list, so keep every existing address. Start the app and return to the same browser tab. It keeps pending provider additions and edits across that reload. Make other draft changes after the container is back up.
 4. Test each provider with **Test route** on the profile, or from the Profiles column in the topology. Use **Speed test** on the profile to measure download speed through the VPN path. Use **Speed test** on the provider, including the provider card in the diagram, to measure raw speed without a profile. The provider card then shows the direct speed and the profile speed, and a route test names the profile it used. The provider test needs that provider source address on the container interface. Select the providers you want to share. Xray takes turns using those providers for new VPN connections. If a provider goes offline, select a working provider until the link returns. One download connection still uses one provider.
 
 For removal, copy **Removal** commands before deleting a provider if you want to clean up its RouterOS rules. Reassign and apply all affected listeners, then test before running cleanup. If you remove the last provider, you can edit the draft, but you need a replacement provider and a valid listener before you can apply. Do not clean up a provider that the running configuration still uses.

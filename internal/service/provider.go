@@ -1,4 +1,4 @@
-package studio
+package service
 
 import (
 	"fmt"

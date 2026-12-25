@@ -39,18 +39,18 @@ def defaults():
         "lan_cidr": "192.168.88.0/24",
         "lan_address": "192.168.88.1",
         "admin_ip": "192.168.88.102",
-        "container_bridge": "br-dlx",
-        "veth": "veth-dlx",
+        "container_bridge": "br-routeros2ray",
+        "veth": "veth-routeros2ray",
         "container_cidr": "172.31.208.0/29",
         "container_gateway": "172.31.208.1",
         "editor_ip": "172.31.208.2",
         "disk": "usb1-part1",
-        "root_dir": "usb1-part1/studio2-root",
-        "config_dir": "usb1-part1/dlx-config",
-        "image": "usb1-part1/lte-studio-v2.tar",
-        "local_image": f"dist/{app_version()}/lte-studio-v2-{app_version()}.tar",
-        "container": "lte-studio-v2",
-        "mount_list": "STUDIO2",
+        "root_dir": "usb1-part1/routeros2ray-root",
+        "config_dir": "usb1-part1/routeros2ray-config",
+        "image": "usb1-part1/routeros2ray.tar",
+        "local_image": f"dist/{app_version()}/routeros2ray-{app_version()}.tar",
+        "container": "routeros2ray",
+        "mount_list": "ROUTEROS2RAY",
         "memory": 268435456,
         "ui_port": 8090,
         "listen_from": 2080,
@@ -87,11 +87,11 @@ def load_params(args):
             values[key] = current
     disk = values["disk"]
     if values["root_dir"] == defaults()["root_dir"] or not values["root_dir"]:
-        values["root_dir"] = f"{disk}/studio2-root"
+        values["root_dir"] = f"{disk}/routeros2ray-root"
     if values["config_dir"] == defaults()["config_dir"] or not values["config_dir"]:
-        values["config_dir"] = f"{disk}/dlx-config"
+        values["config_dir"] = f"{disk}/routeros2ray-config"
     if values["image"] == defaults()["image"] or not values["image"]:
-        values["image"] = f"{disk}/lte-studio-v2.tar"
+        values["image"] = f"{disk}/routeros2ray.tar"
     net = ipaddress.ip_network(values["container_cidr"], strict=False)
     hosts = [str(h) for h in net.hosts()]
     if values["container_gateway"] == defaults()["container_gateway"] and values["container_cidr"] != defaults()["container_cidr"]:
@@ -159,14 +159,14 @@ def run_commands(p):
     editor = f'{p["editor_ip"]}/{bits}'
     return "\n".join([
         "# Run phase: create or reuse the private bridge, VETH and container, then start it if needed.",
-        add_if_missing("/interface/bridge", f'name="{p["container_bridge"]}"', f'/interface/bridge/add name="{p["container_bridge"]}" protocol-mode=none comment="DLX private container bridge"'),
+        add_if_missing("/interface/bridge", f'name="{p["container_bridge"]}"', f'/interface/bridge/add name="{p["container_bridge"]}" protocol-mode=none comment="RouterOS2Ray private container bridge"'),
         add_if_missing("/interface/veth", f'name="{p["veth"]}"', f'/interface/veth/add name="{p["veth"]}" address={editor} gateway={p["container_gateway"]} dhcp=no'),
         f':do {{ :local have [/interface/veth/get [find where name="{p["veth"]}"] address]; :if ([:typeof $have] = "nothing") do={{ :set have "" }}; :if ([:find $have "{editor}"] = nil) do={{ :if ($have = "") do={{ /interface/veth/set [find where name="{p["veth"]}"] address={editor} gateway={p["container_gateway"]} }} else={{ /interface/veth/set [find where name="{p["veth"]}"] address=($have . ",{editor}") gateway={p["container_gateway"]} }} }} }}',
-        add_if_missing("/interface/bridge/port", f'bridge="{p["container_bridge"]}" and interface="{p["veth"]}"', f'/interface/bridge/port/add bridge="{p["container_bridge"]}" interface="{p["veth"]}" comment="DLX container port"'),
-        ensure("/ip/address", f'interface="{p["container_bridge"]}" and comment="DLX container gateway"', f'/ip/address/add address={p["container_gateway"]}/{bits} interface="{p["container_bridge"]}" comment="DLX container gateway"', f'address={p["container_gateway"]}/{bits} interface="{p["container_bridge"]}"'),
+        add_if_missing("/interface/bridge/port", f'bridge="{p["container_bridge"]}" and interface="{p["veth"]}"', f'/interface/bridge/port/add bridge="{p["container_bridge"]}" interface="{p["veth"]}" comment="RouterOS2Ray container port"'),
+        ensure("/ip/address", f'interface="{p["container_bridge"]}" and comment="RouterOS2Ray container gateway"', f'/ip/address/add address={p["container_gateway"]}/{bits} interface="{p["container_bridge"]}" comment="RouterOS2Ray container gateway"', f'address={p["container_gateway"]}/{bits} interface="{p["container_bridge"]}"'),
         ensure("/container/mounts", f'list="{p["mount_list"]}"', f'/container/mounts/add list="{p["mount_list"]}" src="{p["config_dir"]}" dst=/config mode=rw', f'src="{p["config_dir"]}" dst=/config'),
-        ensure("/container/envs", f'list="{env}" and key="DLX_BIND"', f'/container/envs/add list="{env}" key=DLX_BIND value={p["editor_ip"]}', f'value={p["editor_ip"]}'),
-        ensure("/container/envs", f'list="{env}" and key="DLX_LISTEN"', f'/container/envs/add list="{env}" key=DLX_LISTEN value={p["editor_ip"]}:{p["ui_port"]}', f'value={p["editor_ip"]}:{p["ui_port"]}'),
+        ensure("/container/envs", f'list="{env}" and key="ROUTEROS2RAY_BIND"', f'/container/envs/add list="{env}" key=ROUTEROS2RAY_BIND value={p["editor_ip"]}', f'value={p["editor_ip"]}'),
+        ensure("/container/envs", f'list="{env}" and key="ROUTEROS2RAY_LISTEN"', f'/container/envs/add list="{env}" key=ROUTEROS2RAY_LISTEN value={p["editor_ip"]}:{p["ui_port"]}', f'value={p["editor_ip"]}:{p["ui_port"]}'),
         f':if (([:len [/container/find where name="{p["container"]}"]] = 0) and ([:len [/file/find where name="{p["root_dir"]}"]] > 0)) do={{ /file/remove [find where name="{p["root_dir"]}"] }}',
         add_if_missing("/container", f'name="{p["container"]}"', f'/container/add name="{p["container"]}" file="{p["image"]}" interface="{p["veth"]}" root-dir="{p["root_dir"]}" mountlists="{p["mount_list"]}" envlists="{env}" memory-max={p["memory"]} start-on-boot=no logging=yes'),
         f'/container/set [find where name="{p["container"]}"] interface="{p["veth"]}" mountlists="{p["mount_list"]}" envlists="{env}" memory-max={p["memory"]} logging=yes',
@@ -188,27 +188,27 @@ def rules_commands(p):
     lan_rule = f'interface="{p["container_bridge"]}" dst-address={p["lan_cidr"]} action=lookup-only-in-table table=main'
     return "\n".join([
         "# Configure rules phase: this is the most critical step. Save a backup first.",
-        *backup_commands("before-r2r-rules"),
+        *backup_commands("before-routeros2ray-rules"),
         ':if ([:len [/ip/firewall/filter find where chain=forward and action=jump and jump-target=home-input]] != 1) do={ :error "Expected one home-input forward jump" }',
         ':if ([:len [/ip/firewall/nat find where chain=srcnat and action=masquerade and comment="defconf: masquerade"]] != 1) do={ :error "Expected one existing masquerade rule" }',
-        ensure("/routing/rule", 'comment="DLX replies and direct traffic to LAN"', f'/routing/rule/add {lan_rule} comment="DLX replies and direct traffic to LAN"', lan_rule + " disabled=no"),
-        ensure("/ip/firewall/filter", 'comment="DLX drop invalid"', '/ip/firewall/filter/add chain=dlx-forward action=drop connection-state=invalid comment="DLX drop invalid"', 'chain=dlx-forward action=drop connection-state=invalid disabled=no'),
-        ensure("/ip/firewall/filter", 'comment="DLX established before FastTrack"', '/ip/firewall/filter/add chain=dlx-forward action=accept connection-state=established,related comment="DLX established before FastTrack"', 'chain=dlx-forward action=accept connection-state=established,related disabled=no'),
-        ensure("/ip/firewall/filter", 'comment="DLX direct LAN destinations"', f'/ip/firewall/filter/add chain=dlx-forward action=accept in-interface="{p["container_bridge"]}" out-interface="{p["lan_bridge"]}" src-address={p["editor_ip"]} dst-address={p["lan_cidr"]} comment="DLX direct LAN destinations"', f'chain=dlx-forward action=accept in-interface="{p["container_bridge"]}" out-interface="{p["lan_bridge"]}" src-address={p["editor_ip"]} dst-address={p["lan_cidr"]} disabled=no'),
-        ensure("/ip/firewall/filter", 'comment="DLX drop other container forwarding"', '/ip/firewall/filter/add chain=dlx-forward action=drop comment="DLX drop other container forwarding"', 'chain=dlx-forward action=drop disabled=no'),
-        ensure("/ip/firewall/filter", 'comment="DLX jump from container"', f'/ip/firewall/filter/add chain=forward in-interface="{p["container_bridge"]}" action=jump jump-target=dlx-forward place-before=[find where chain=forward and action=jump and jump-target=home-input] comment="DLX jump from container"', f'chain=forward in-interface="{p["container_bridge"]}" action=jump jump-target=dlx-forward disabled=no'),
-        ensure("/ip/firewall/filter", 'comment="DLX jump to container"', f'/ip/firewall/filter/add chain=forward out-interface="{p["container_bridge"]}" action=jump jump-target=dlx-forward place-before=[find where chain=forward and action=jump and jump-target=home-input] comment="DLX jump to container"', f'chain=forward out-interface="{p["container_bridge"]}" action=jump jump-target=dlx-forward disabled=no'),
-        ensure("/ip/firewall/filter", 'comment="Studio2 block router access"', f'/ip/firewall/filter/add chain=input action=drop in-interface="{p["container_bridge"]}" place-before=[find where chain=input and action=jump and jump-target=home-input] comment="Studio2 block router access"', f'chain=input action=drop in-interface="{p["container_bridge"]}" disabled=no'),
-        ensure("/ip/firewall/filter", 'comment="Studio2 UI admin"', f'/ip/firewall/filter/add chain=dlx-forward action=accept in-interface="{p["lan_bridge"]}" out-interface="{p["container_bridge"]}" src-address={p["admin_ip"]} dst-address={p["editor_ip"]} protocol=tcp dst-port={p["ui_port"]} connection-state=new,established place-before=[find where comment="DLX established before FastTrack"] comment="Studio2 UI admin"', f'chain=dlx-forward action=accept in-interface="{p["lan_bridge"]}" out-interface="{p["container_bridge"]}" src-address={p["admin_ip"]} dst-address={p["editor_ip"]} protocol=tcp dst-port={p["ui_port"]} connection-state=new,established disabled=no'),
-        ensure("/ip/firewall/filter", 'comment="Studio2 UI deny"', f'/ip/firewall/filter/add chain=dlx-forward action=drop in-interface="{p["lan_bridge"]}" out-interface="{p["container_bridge"]}" dst-address={p["editor_ip"]} protocol=tcp dst-port={p["ui_port"]} place-before=[find where comment="DLX established before FastTrack"] comment="Studio2 UI deny"', f'chain=dlx-forward action=drop in-interface="{p["lan_bridge"]}" out-interface="{p["container_bridge"]}" dst-address={p["editor_ip"]} protocol=tcp dst-port={p["ui_port"]} disabled=no'),
-        ensure("/ip/firewall/filter", 'comment="Studio2 TCP listeners"', f'/ip/firewall/filter/add chain=dlx-forward action=accept in-interface="{p["lan_bridge"]}" out-interface="{p["container_bridge"]}" src-address={p["lan_cidr"]} dst-address={p["editor_ip"]} protocol=tcp dst-port={ports} connection-nat-state=dstnat place-before=[find where comment="DLX drop other container forwarding"] comment="Studio2 TCP listeners"', f'chain=dlx-forward action=accept in-interface="{p["lan_bridge"]}" out-interface="{p["container_bridge"]}" src-address={p["lan_cidr"]} dst-address={p["editor_ip"]} protocol=tcp dst-port={ports} connection-nat-state=dstnat disabled=no'),
-        ensure("/ip/firewall/filter", 'comment="Studio2 UDP listeners"', f'/ip/firewall/filter/add chain=dlx-forward action=accept in-interface="{p["lan_bridge"]}" out-interface="{p["container_bridge"]}" src-address={p["lan_cidr"]} dst-address={p["editor_ip"]} protocol=udp dst-port={ports} connection-nat-state=dstnat place-before=[find where comment="DLX drop other container forwarding"] comment="Studio2 UDP listeners"', f'chain=dlx-forward action=accept in-interface="{p["lan_bridge"]}" out-interface="{p["container_bridge"]}" src-address={p["lan_cidr"]} dst-address={p["editor_ip"]} protocol=udp dst-port={ports} connection-nat-state=dstnat disabled=no'),
-        ensure("/ip/firewall/nat", 'comment="Studio2 TCP listeners"', f'/ip/firewall/nat/add chain=dstnat action=dst-nat in-interface="{p["lan_bridge"]}" src-address={p["lan_cidr"]} dst-address={p["lan_address"]} protocol=tcp dst-port={ports} to-addresses={p["editor_ip"]} comment="Studio2 TCP listeners"', f'chain=dstnat action=dst-nat in-interface="{p["lan_bridge"]}" src-address={p["lan_cidr"]} dst-address={p["lan_address"]} protocol=tcp dst-port={ports} to-addresses={p["editor_ip"]} disabled=no'),
-        ensure("/ip/firewall/nat", 'comment="Studio2 UDP listeners"', f'/ip/firewall/nat/add chain=dstnat action=dst-nat in-interface="{p["lan_bridge"]}" src-address={p["lan_cidr"]} dst-address={p["lan_address"]} protocol=udp dst-port={ports} to-addresses={p["editor_ip"]} comment="Studio2 UDP listeners"', f'chain=dstnat action=dst-nat in-interface="{p["lan_bridge"]}" src-address={p["lan_cidr"]} dst-address={p["lan_address"]} protocol=udp dst-port={ports} to-addresses={p["editor_ip"]} disabled=no'),
+        ensure("/routing/rule", 'comment="RouterOS2Ray replies and direct traffic to LAN"', f'/routing/rule/add {lan_rule} comment="RouterOS2Ray replies and direct traffic to LAN"', lan_rule + " disabled=no"),
+        ensure("/ip/firewall/filter", 'comment="RouterOS2Ray drop invalid"', '/ip/firewall/filter/add chain=routeros2ray-forward action=drop connection-state=invalid comment="RouterOS2Ray drop invalid"', 'chain=routeros2ray-forward action=drop connection-state=invalid disabled=no'),
+        ensure("/ip/firewall/filter", 'comment="RouterOS2Ray established before FastTrack"', '/ip/firewall/filter/add chain=routeros2ray-forward action=accept connection-state=established,related comment="RouterOS2Ray established before FastTrack"', 'chain=routeros2ray-forward action=accept connection-state=established,related disabled=no'),
+        ensure("/ip/firewall/filter", 'comment="RouterOS2Ray direct LAN destinations"', f'/ip/firewall/filter/add chain=routeros2ray-forward action=accept in-interface="{p["container_bridge"]}" out-interface="{p["lan_bridge"]}" src-address={p["editor_ip"]} dst-address={p["lan_cidr"]} comment="RouterOS2Ray direct LAN destinations"', f'chain=routeros2ray-forward action=accept in-interface="{p["container_bridge"]}" out-interface="{p["lan_bridge"]}" src-address={p["editor_ip"]} dst-address={p["lan_cidr"]} disabled=no'),
+        ensure("/ip/firewall/filter", 'comment="RouterOS2Ray drop other container forwarding"', '/ip/firewall/filter/add chain=routeros2ray-forward action=drop comment="RouterOS2Ray drop other container forwarding"', 'chain=routeros2ray-forward action=drop disabled=no'),
+        ensure("/ip/firewall/filter", 'comment="RouterOS2Ray jump from container"', f'/ip/firewall/filter/add chain=forward in-interface="{p["container_bridge"]}" action=jump jump-target=routeros2ray-forward place-before=[find where chain=forward and action=jump and jump-target=home-input] comment="RouterOS2Ray jump from container"', f'chain=forward in-interface="{p["container_bridge"]}" action=jump jump-target=routeros2ray-forward disabled=no'),
+        ensure("/ip/firewall/filter", 'comment="RouterOS2Ray jump to container"', f'/ip/firewall/filter/add chain=forward out-interface="{p["container_bridge"]}" action=jump jump-target=routeros2ray-forward place-before=[find where chain=forward and action=jump and jump-target=home-input] comment="RouterOS2Ray jump to container"', f'chain=forward out-interface="{p["container_bridge"]}" action=jump jump-target=routeros2ray-forward disabled=no'),
+        ensure("/ip/firewall/filter", 'comment="RouterOS2Ray block router access"', f'/ip/firewall/filter/add chain=input action=drop in-interface="{p["container_bridge"]}" place-before=[find where chain=input and action=jump and jump-target=home-input] comment="RouterOS2Ray block router access"', f'chain=input action=drop in-interface="{p["container_bridge"]}" disabled=no'),
+        ensure("/ip/firewall/filter", 'comment="RouterOS2Ray UI admin"', f'/ip/firewall/filter/add chain=routeros2ray-forward action=accept in-interface="{p["lan_bridge"]}" out-interface="{p["container_bridge"]}" src-address={p["admin_ip"]} dst-address={p["editor_ip"]} protocol=tcp dst-port={p["ui_port"]} connection-state=new,established place-before=[find where comment="RouterOS2Ray established before FastTrack"] comment="RouterOS2Ray UI admin"', f'chain=routeros2ray-forward action=accept in-interface="{p["lan_bridge"]}" out-interface="{p["container_bridge"]}" src-address={p["admin_ip"]} dst-address={p["editor_ip"]} protocol=tcp dst-port={p["ui_port"]} connection-state=new,established disabled=no'),
+        ensure("/ip/firewall/filter", 'comment="RouterOS2Ray UI deny"', f'/ip/firewall/filter/add chain=routeros2ray-forward action=drop in-interface="{p["lan_bridge"]}" out-interface="{p["container_bridge"]}" dst-address={p["editor_ip"]} protocol=tcp dst-port={p["ui_port"]} place-before=[find where comment="RouterOS2Ray established before FastTrack"] comment="RouterOS2Ray UI deny"', f'chain=routeros2ray-forward action=drop in-interface="{p["lan_bridge"]}" out-interface="{p["container_bridge"]}" dst-address={p["editor_ip"]} protocol=tcp dst-port={p["ui_port"]} disabled=no'),
+        ensure("/ip/firewall/filter", 'comment="RouterOS2Ray TCP listeners"', f'/ip/firewall/filter/add chain=routeros2ray-forward action=accept in-interface="{p["lan_bridge"]}" out-interface="{p["container_bridge"]}" src-address={p["lan_cidr"]} dst-address={p["editor_ip"]} protocol=tcp dst-port={ports} connection-nat-state=dstnat place-before=[find where comment="RouterOS2Ray drop other container forwarding"] comment="RouterOS2Ray TCP listeners"', f'chain=routeros2ray-forward action=accept in-interface="{p["lan_bridge"]}" out-interface="{p["container_bridge"]}" src-address={p["lan_cidr"]} dst-address={p["editor_ip"]} protocol=tcp dst-port={ports} connection-nat-state=dstnat disabled=no'),
+        ensure("/ip/firewall/filter", 'comment="RouterOS2Ray UDP listeners"', f'/ip/firewall/filter/add chain=routeros2ray-forward action=accept in-interface="{p["lan_bridge"]}" out-interface="{p["container_bridge"]}" src-address={p["lan_cidr"]} dst-address={p["editor_ip"]} protocol=udp dst-port={ports} connection-nat-state=dstnat place-before=[find where comment="RouterOS2Ray drop other container forwarding"] comment="RouterOS2Ray UDP listeners"', f'chain=routeros2ray-forward action=accept in-interface="{p["lan_bridge"]}" out-interface="{p["container_bridge"]}" src-address={p["lan_cidr"]} dst-address={p["editor_ip"]} protocol=udp dst-port={ports} connection-nat-state=dstnat disabled=no'),
+        ensure("/ip/firewall/nat", 'comment="RouterOS2Ray TCP listeners"', f'/ip/firewall/nat/add chain=dstnat action=dst-nat in-interface="{p["lan_bridge"]}" src-address={p["lan_cidr"]} dst-address={p["lan_address"]} protocol=tcp dst-port={ports} to-addresses={p["editor_ip"]} comment="RouterOS2Ray TCP listeners"', f'chain=dstnat action=dst-nat in-interface="{p["lan_bridge"]}" src-address={p["lan_cidr"]} dst-address={p["lan_address"]} protocol=tcp dst-port={ports} to-addresses={p["editor_ip"]} disabled=no'),
+        ensure("/ip/firewall/nat", 'comment="RouterOS2Ray UDP listeners"', f'/ip/firewall/nat/add chain=dstnat action=dst-nat in-interface="{p["lan_bridge"]}" src-address={p["lan_cidr"]} dst-address={p["lan_address"]} protocol=udp dst-port={ports} to-addresses={p["editor_ip"]} comment="RouterOS2Ray UDP listeners"', f'chain=dstnat action=dst-nat in-interface="{p["lan_bridge"]}" src-address={p["lan_cidr"]} dst-address={p["lan_address"]} protocol=udp dst-port={ports} to-addresses={p["editor_ip"]} disabled=no'),
         "# Check the shared chain, jumps and listener forwarding before leaving Safe Mode.",
-        "/ip/firewall/filter/print detail where chain=dlx-forward",
-        "/ip/firewall/filter/print detail where jump-target=dlx-forward",
-        '/ip/firewall/nat/print detail where comment~"Studio2"',
+        "/ip/firewall/filter/print detail where chain=routeros2ray-forward",
+        "/ip/firewall/filter/print detail where jump-target=routeros2ray-forward",
+        '/ip/firewall/nat/print detail where comment~"RouterOS2Ray"',
         f'/routing/rule/print detail where interface="{p["container_bridge"]}"',
     ])
 
@@ -407,12 +407,12 @@ def save_backup(rest, name):
 def apply_phase(rest, params, phase, skip_copy, force_copy=False):
     print(f"Applying {phase}")
     if phase == "rules":
-        save_backup(rest, "before-r2r-rules")
+        save_backup(rest, "before-routeros2ray-rules")
     for line in command_lines(COMMANDS[phase](params)):
         # Each REST execute is a new script, so locals from :local/:while would be lost.
         if line.startswith(":delay ") or line.startswith(":local waited") or line.startswith(":while ($waited"):
             continue
-        if phase == "rules" and ("before-r2r-rules" in line):
+        if phase == "rules" and ("before-routeros2ray-rules" in line):
             continue
         if phase == "run" and "/container/start" in line:
             continue
@@ -473,7 +473,7 @@ def main(argv=None):
         raise SystemExit("Set ROUTEROS_PASSWORD or --password before --apply")
     rest = Rest(params, args.password)
     rest.call("/system/resource")
-    save_backup(rest, "before-r2r-deploy")
+    save_backup(rest, "before-routeros2ray-deploy")
     for phase in phases:
         apply_phase(rest, params, phase, args.skip_copy, args.force_copy)
     print("Selected phases finished. Test the editor and a listener before relying on the new rules.")

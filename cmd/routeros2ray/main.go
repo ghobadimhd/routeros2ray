@@ -4,7 +4,7 @@ import (
 	"flag"
 	"log"
 	"os"
-	"routeros2ray/internal/studio"
+	"routeros2ray/internal/service"
 	"routeros2ray/internal/webui"
 )
 
@@ -17,5 +17,5 @@ func main() {
 		}
 		return
 	}
-	studio.Serve()
+	service.Serve()
 }

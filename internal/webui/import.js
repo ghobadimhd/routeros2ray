@@ -70,11 +70,12 @@ function importData(raw){
  let data=null;
  if(raw.startsWith('{')||raw.startsWith('['))data=JSON.parse(raw);
  else if(!raw.includes('://'))raw=base64(raw);
- if([2,3,4,settingsVersion].includes(data?.studio)){
+ const setupVersion=data?.routeros2ray??data?.studio;
+ if([2,3,4,settingsVersion].includes(setupVersion)){
   const settings=data.settings;
   if(!Array.isArray(settings?.profiles)||!Array.isArray(settings.listeners)||!settings.listeners.length||settings.profiles.length>320||settings.listeners.length>16)throw Error();
-  const migrated=data.studio===2;
-  if(!migrated&&(settings.version!==data.studio||!Array.isArray(settings.providers)))throw Error();
+  const migrated=setupVersion===2;
+  if(!migrated&&(settings.version!==setupVersion||!Array.isArray(settings.providers)))throw Error();
   let providers=settings.providers||[];
   if(!Array.isArray(providers))throw Error();
   if(migrated){
@@ -85,7 +86,7 @@ function importData(raw){
     {id:'7',name:'LTE 7',gateway:'192.168.7.1',interface:'ether2',wan:'192.168.7.2'}].filter(p=>!disabled.includes(p.id)),...providers];
   }
   const setup={...settings,providers};
-  if(data.studio!==settingsVersion)upgradeSetup(setup);
+  if(setupVersion!==settingsVersion)upgradeSetup(setup);
   const {profiles,policies,listeners}=setup;
   if(!providers.length||!validPaths(providers)||!profiles.every(p=>(p.secret||['socks','http'].includes(p.proto))&&/^[a-zA-Z0-9_-]{1,48}$/.test(p.id)&&validBindings(p,providers))||!Array.isArray(policies)||policies.length>64||new Set(policies.map(p=>p.id)).size!==policies.length||new Set(profiles.map(p=>p.id)).size!==profiles.length||!policies.every(p=>typeof p.name==='string'&&/^[a-zA-Z0-9_-]{1,48}$/.test(p.id)&&profiles.some(x=>x.id===p.profile)&&validListenerRoutes(p,profiles))||!listeners.every(l=>typeof l.name==='string'&&Number.isInteger(l.port)&&l.port>=2080&&l.port<=2095&&policies.some(p=>p.id===l.policy)&&['socks','mixed','http'].includes(l.protocol)))throw Error();
   clearTests();selected=0;cfg={version:settingsVersion,providers,listeners,profiles,policies,router:fillRouter(settings.router),...Object.fromEntries(flags.map(f=>[f,!!settings[f]]))};

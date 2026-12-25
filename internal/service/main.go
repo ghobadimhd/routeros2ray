@@ -1,4 +1,4 @@
-package studio
+package service
 
 import (
 	"bytes"
@@ -28,7 +28,7 @@ type process struct {
 	cmd  *exec.Cmd
 	done chan struct{}
 }
-type studio struct {
+type service struct {
 	mu                        sync.Mutex
 	probeMu                   sync.Mutex
 	dir, addr, binary, listen string
@@ -37,7 +37,7 @@ type studio struct {
 	revision                  uint64
 }
 
-func (s *studio) path(name string) string { return filepath.Join(s.dir, name) }
+func (s *service) path(name string) string { return filepath.Join(s.dir, name) }
 func read(path string) ([]byte, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -51,7 +51,7 @@ func read(path string) ([]byte, error) {
 	return b, nil
 }
 func write(path string, data []byte) error {
-	f, err := os.CreateTemp(filepath.Dir(path), ".studio-*")
+	f, err := os.CreateTemp(filepath.Dir(path), ".routeros2ray-*")
 	if err != nil {
 		return err
 	}
@@ -68,10 +68,10 @@ func write(path string, data []byte) error {
 	}
 	return os.Rename(f.Name(), path)
 }
-func (s *studio) config(a Settings) ([]byte, error) {
+func (s *service) config(a Settings) ([]byte, error) {
 	return compileBound(a, s.listen)
 }
-func (s *studio) check(a Settings) error {
+func (s *service) check(a Settings) error {
 	data, err := s.config(a)
 	if err != nil {
 		return err
@@ -85,7 +85,7 @@ func (s *studio) check(a Settings) error {
 	}
 	return nil
 }
-func (s *studio) alive() bool {
+func (s *service) alive() bool {
 	if s.running == nil {
 		return false
 	}
@@ -96,7 +96,7 @@ func (s *studio) alive() bool {
 		return true
 	}
 }
-func (s *studio) stop() {
+func (s *service) stop() {
 	if !s.alive() {
 		return
 	}
@@ -109,7 +109,7 @@ func (s *studio) stop() {
 		<-p.done
 	}
 }
-func (s *studio) start(a Settings) error {
+func (s *service) start(a Settings) error {
 	cmd := exec.Command(s.binary, "run", "-config", s.path(".candidate.json"))
 	cmd.Stdout = io.Discard
 	cmd.Stderr = io.Discard
@@ -144,7 +144,7 @@ func (s *studio) start(a Settings) error {
 	s.stop()
 	return errors.New("Xray did not open all listener ports")
 }
-func (s *studio) apply(next Settings) error {
+func (s *service) apply(next Settings) error {
 	if err := next.upgrade(); err != nil {
 		return err
 	}
@@ -158,10 +158,16 @@ func (s *studio) apply(next Settings) error {
 	err := s.start(next)
 	if err == nil && !bytes.Equal(old, data) {
 		if len(previous.Listeners) > 0 {
-			err = write(s.path("studio.previous"), old)
+			err = write(s.path("routeros2ray.previous"), old)
+			if err == nil {
+				os.Remove(s.path("studio.previous"))
+			}
 		}
 		if err == nil {
-			err = write(s.path("studio.json"), data)
+			err = write(s.path("routeros2ray.json"), data)
+			if err == nil {
+				os.Remove(s.path("studio.json"))
+			}
 		}
 	}
 	if err != nil {
@@ -178,8 +184,8 @@ func (s *studio) apply(next Settings) error {
 	s.revision++
 	return nil
 }
-func (s *studio) load() error {
-	b, err := read(s.path("studio.json"))
+func (s *service) load() error {
+	b, err := read(s.path(s.settingsFile()))
 	if os.IsNotExist(err) {
 		if legacy, e := read(s.path("xray-production.json")); e == nil {
 			if profile, err := fromLegacy(legacy); err == nil {
@@ -202,7 +208,7 @@ func (s *studio) load() error {
 	}
 	return s.start(s.active)
 }
-func (s *studio) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("X-Frame-Options", "DENY")
@@ -229,7 +235,7 @@ func (s *studio) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		for i := range a.Profiles {
 			a.Profiles[i].Secret = ""
 		}
-		_, err := os.Stat(s.path("studio.previous"))
+		_, err := os.Stat(s.path(s.previousFile()))
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(M{"settings": a, "running": s.alive(), "backup": err == nil, "revision": s.revision})
 		return
@@ -238,7 +244,7 @@ func (s *studio) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if r.Header.Get("Origin") != "http://"+s.addr || r.Header.Get("Content-Type") != "application/json" || r.Header.Get("X-DLX") != "1" {
+	if r.Header.Get("Origin") != "http://"+s.addr || r.Header.Get("Content-Type") != "application/json" || r.Header.Get("X-RouterOS2Ray") != "1" {
 		http.Error(w, "Request rejected", 403)
 		return
 	}
@@ -263,7 +269,7 @@ func (s *studio) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	a := input.Settings
 	switch r.URL.Path {
 	case "/restore":
-		b, err := read(s.path("studio.previous"))
+		b, err := read(s.path(s.previousFile()))
 		if err != nil || json.Unmarshal(b, &a) != nil {
 			http.Error(w, "No backup available", 409)
 			return
@@ -321,15 +327,36 @@ func (s *studio) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(204)
 }
-func env(name, fallback string) string {
+func env(name, legacy, fallback string) string {
 	if v := os.Getenv(name); v != "" {
+		return v
+	}
+	if v := os.Getenv(legacy); v != "" {
 		return v
 	}
 	return fallback
 }
+func (s *service) settingsFile() string {
+	if _, err := os.Stat(s.path("routeros2ray.json")); err == nil {
+		return "routeros2ray.json"
+	}
+	if _, err := os.Stat(s.path("studio.json")); err == nil {
+		return "studio.json"
+	}
+	return "routeros2ray.json"
+}
+func (s *service) previousFile() string {
+	if _, err := os.Stat(s.path("routeros2ray.previous")); err == nil {
+		return "routeros2ray.previous"
+	}
+	if _, err := os.Stat(s.path("studio.previous")); err == nil {
+		return "studio.previous"
+	}
+	return "routeros2ray.previous"
+}
 func Serve() {
 	defaults := defaultRouter()
-	s := &studio{addr: env("DLX_LISTEN", defaults.EditorIP+":8090"), dir: env("DLX_DIR", "/config"), binary: env("DLX_XRAY", "/xray"), listen: env("DLX_BIND", containerIP), revision: uint64(time.Now().UnixMilli()), active: Settings{Version: settingsVersion, Iran: true, Ads: true, QUIC: true, Torrent: true, Router: defaults}}
+	s := &service{addr: env("ROUTEROS2RAY_LISTEN", "DLX_LISTEN", defaults.EditorIP+":8090"), dir: env("ROUTEROS2RAY_DIR", "DLX_DIR", "/config"), binary: env("ROUTEROS2RAY_XRAY", "DLX_XRAY", "/xray"), listen: env("ROUTEROS2RAY_BIND", "DLX_BIND", containerIP), revision: uint64(time.Now().UnixMilli()), active: Settings{Version: settingsVersion, Iran: true, Ads: true, QUIC: true, Torrent: true, Router: defaults}}
 	s.checkSavedCandidate()
 	if err := s.load(); err != nil {
 		log.Print("Xray startup failed: ", err)

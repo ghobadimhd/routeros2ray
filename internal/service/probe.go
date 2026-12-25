@@ -1,4 +1,4 @@
-package studio
+package service
 
 import (
 	"context"
@@ -45,7 +45,7 @@ type pathResult struct {
 
 // Test one profile at a time in a separate loopback-only core. No production
 // listener, balancer, health status or saved file is modified.
-func (s *studio) testProfile(ctx context.Context, a Settings, id string) ([]pathResult, error) {
+func (s *service) testProfile(ctx context.Context, a Settings, id string) ([]pathResult, error) {
 	if _, err := a.providerIDs(); err != nil {
 		return nil, err
 	}

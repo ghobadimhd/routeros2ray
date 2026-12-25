@@ -1,4 +1,4 @@
-package studio
+package service
 
 import (
 	"bufio"
@@ -15,7 +15,7 @@ import (
 
 // Run the selected listener's real routing rules with tagged blackholes in
 // place of traffic outbounds. Only DNS lookups can leave the test process.
-func (s *studio) explain(ctx context.Context, a Settings, port int, host string) (M, error) {
+func (s *service) explain(ctx context.Context, a Settings, port int, host string) (M, error) {
 	host = strings.ToLower(strings.TrimSpace(host))
 	if ip, err := netip.ParseAddr(host); err != nil && !hostname(host) || err == nil && !ip.Is4() {
 		return nil, fmt.Errorf("Enter a domain or IPv4 address")

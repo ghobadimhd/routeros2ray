@@ -50,10 +50,11 @@ function checkPath(p,others){
 }
 function validPaths(list){return Array.isArray(list)&&list.every((p,i)=>checkPath(p,list.slice(0,i)))}
 function routerNames(id){
- const tag='R2R '+id;
- // Match existing rules on upgrades. Newly added providers use only R2R names.
+ const tag='RouterOS2Ray '+id;
+ // Match existing rules on upgrades. Newly added providers use only RouterOS2Ray names.
  const legacy=['7','9'].includes(id)?'LTE'+id:null;
- return {table:'dlx-'+(legacy?legacy.toLowerCase():id),route:legacy?'DLX route '+legacy:tag+' route',rule:legacy?'DLX source '+legacy:tag+' source',nat:legacy?'DLX NAT '+legacy:tag+' NAT',forward:tag+' forward',lan:tag+' LAN',oldForward:id==='7'?['DLX LTE7 VMess TLS','DLX LTE7 DNS','Studio2 other TCP proxy ports','Studio2 UDP proxy ports']:id==='9'?['DLX LTE9 VMess and direct']:[]};
+ const oldTable='dlx-'+(legacy?legacy.toLowerCase():id);
+ return {table:'routeros2ray-'+(legacy?legacy.toLowerCase():id),oldTable,route:legacy?'RouterOS2Ray route '+legacy:tag+' route',rule:legacy?'RouterOS2Ray source '+legacy:tag+' source',nat:legacy?'RouterOS2Ray NAT '+legacy:tag+' NAT',forward:tag+' forward',lan:tag+' LAN',oldRoute:legacy?'DLX route '+legacy:'',oldRule:legacy?'DLX source '+legacy:'',oldNat:legacy?'DLX NAT '+legacy:'',oldForward:id==='7'?['DLX LTE7 VMess TLS','DLX LTE7 DNS','Studio2 other TCP proxy ports','Studio2 UDP proxy ports']:id==='9'?['DLX LTE9 VMess and direct']:[]};
 }
 function routerPlan(p,list,remove=false){
  if(!checkPath(p,list.filter(x=>x.id!==p.id)))throw Error('Invalid provider');
@@ -71,13 +72,14 @@ function routerPlan(p,list,remove=false){
   lines.push('# Apply and verify the replacement setup first. If Xray still uses this provider, leave these rules in place.',
    '# Do not run saved cleanup commands after reusing this source slot for another provider.',
    ...managed.slice().reverse().map(([menu,c])=>menu+'/remove '+match(c)),
-   ...n.oldForward.map(c=>filter+'/remove '+match(c)),table+'/remove [find where '+tableWhere+']',
+   ...(n.oldRoute?[route+'/remove '+match(n.oldRoute),rule+'/remove '+match(n.oldRule),nat+'/remove '+match(n.oldNat)]:[]),
+   ...n.oldForward.map(c=>filter+'/remove '+match(c)),table+'/remove [find where '+tableWhere+']',table+'/remove [find where name="'+n.oldTable+'"]',
    '# Keep all VETH addresses and WAN IPs. A future provider can reuse this slot.');
  }else{
   const wan='interface="'+p.interface+'"';
   const natAnchor='chain=srcnat and action=masquerade and comment="defconf: masquerade"';
-  const filterAnchor=comment('DLX drop other container forwarding');
-  const lanAnchor=comment('DLX replies and direct traffic to LAN');
+  const filterAnchor=comment('RouterOS2Ray drop other container forwarding');
+  const lanAnchor=comment('RouterOS2Ray replies and direct traffic to LAN');
   lines.push('# 1. Confirm the router already has this WAN IP and can reach its modem.',
    '/ip/address/print detail where '+wan,
    '# For a static WAN with no address yet, replace <prefix> with the modem subnet length:',
@@ -95,10 +97,10 @@ function routerPlan(p,list,remove=false){
    '  :if ([:len '+lookup(table,tableWhere)+'] = 0) do={ '+table+'/add name='+n.table+' fib }',
    '  '+modify(route,n.route,'dst-address=0.0.0.0/0 gateway='+p.gateway+'@main routing-table='+n.table+' disabled=no'),
    '  '+modify(rule,n.rule,'interface='+router().containerBridge+' src-address='+src+'/32 action=lookup-only-in-table table='+n.table+' disabled=no'),
-   '  '+modify(filter,n.forward,'chain=dlx-forward action=accept in-interface='+router().containerBridge+' out-interface="'+p.interface+'" src-address='+src+' disabled=no',' place-before='+lookup(filter,filterAnchor)),
-   '  '+modify(filter,n.lan,'chain=dlx-forward action=accept in-interface='+router().containerBridge+' out-interface='+router().lanBridge+' src-address='+src+' dst-address='+router().lanCIDR+' disabled=no',' place-before='+lookup(filter,filterAnchor)),
+   '  '+modify(filter,n.forward,'chain=routeros2ray-forward action=accept in-interface='+router().containerBridge+' out-interface="'+p.interface+'" src-address='+src+' disabled=no',' place-before='+lookup(filter,filterAnchor)),
+   '  '+modify(filter,n.lan,'chain=routeros2ray-forward action=accept in-interface='+router().containerBridge+' out-interface='+router().lanBridge+' src-address='+src+' dst-address='+router().lanCIDR+' disabled=no',' place-before='+lookup(filter,filterAnchor)),
    '  '+modify(nat,n.nat,'chain=srcnat action=src-nat src-address='+src+' out-interface="'+p.interface+'" to-addresses='+p.wan+' disabled=no',' place-before='+lookup(nat,natAnchor)),
-   ...n.oldForward.map(c=>'  '+filter+'/remove '+lookup(filter,'chain=dlx-forward and '+comment(c))),
+   ...n.oldForward.map(c=>'  '+filter+'/remove '+lookup(filter,'chain=routeros2ray-forward and '+comment(c))),
    '}',
    '', '# 3. Check that the route is active and immediate-gw uses '+p.interface+'.',
    route+'/print detail where routing-table='+n.table,

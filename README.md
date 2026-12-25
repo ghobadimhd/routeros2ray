@@ -17,7 +17,7 @@ On Linux x86-64, install Go 1.22 or later, Node.js 18 or later, Python 3.9 or la
 make
 ```
 
-The first build downloads public Xray and routing files. The build checks their SHA-256 values and keeps them in `.cache/`. Open `dist/VERSION/index-VERSION.html` for the offline editor, using the version in the `VERSION` file. Extract `dist/VERSION/routeros2ray-arm64-VERSION.zip` for the router installation. The image inside is `lte-studio-v2-VERSION.tar`. Copy it to the router as `lte-studio-v2.tar`, or let the deploy script do that.
+The first build downloads public Xray and routing files. The build checks their SHA-256 values and keeps them in `.cache/`. Open `dist/VERSION/index-VERSION.html` for the offline editor, using the version in the `VERSION` file. Extract `dist/VERSION/routeros2ray-arm64-VERSION.zip` for the router installation. The image inside is `routeros2ray-VERSION.tar`. Copy it to the router as `routeros2ray.tar`, or let the deploy script do that.
 
 ## Use the app
 

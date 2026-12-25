@@ -1,4 +1,4 @@
-package studio
+package service
 
 import (
 	"context"
@@ -10,7 +10,7 @@ import (
 )
 
 func TestMissingXrayBinary(t *testing.T) {
-	s := &studio{binary: filepathMissing(t), dir: t.TempDir()}
+	s := &service{binary: filepathMissing(t), dir: t.TempDir()}
 	err := s.validateFile(s.path("xray.json"))
 	if err == nil || !strings.Contains(err.Error(), "missing") {
 		t.Fatalf("Expected a missing Xray error, got %v", err)
@@ -27,7 +27,7 @@ func TestStateAndStatus(t *testing.T) {
 	if err := a.upgrade(); err != nil {
 		t.Fatal(err)
 	}
-	s := &studio{addr: "127.0.0.1:8090", active: a, dir: t.TempDir(), revision: 123}
+	s := &service{addr: "127.0.0.1:8090", active: a, dir: t.TempDir(), revision: 123}
 	done := make(chan struct{})
 	s.running = &process{done: done}
 	get := func(path string) M {
@@ -59,8 +59,8 @@ func TestStateAndStatus(t *testing.T) {
 
 func TestXrayRouteExplanation(t *testing.T) {
 	binary := os.Getenv("XRAY_TEST_BINARY")
-	if binary == "" || os.Getenv("R2R_LOOPBACK_TEST") != "1" {
-		t.Skip("Set XRAY_TEST_BINARY and R2R_LOOPBACK_TEST=1 for loopback diagnostics")
+	if binary == "" || os.Getenv("ROUTEROS2RAY_LOOPBACK_TEST") != "1" {
+		t.Skip("Set XRAY_TEST_BINARY and ROUTEROS2RAY_LOOPBACK_TEST=1 for loopback diagnostics")
 	}
 	a := sample()
 	a.Listeners[0].Routes = []ListenerRoute{
@@ -70,7 +70,7 @@ func TestXrayRouteExplanation(t *testing.T) {
 	if err := a.upgrade(); err != nil {
 		t.Fatal(err)
 	}
-	s := &studio{binary: binary, listen: "127.0.0.1"}
+	s := &service{binary: binary, listen: "127.0.0.1"}
 	for _, tc := range []struct{ host, rule, profile string }{
 		{"www.example.org", "Rule 1", ""},
 		{"192.0.2.1", "Rule 2", "test"},

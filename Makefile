@@ -14,10 +14,10 @@ OUT := $(DIST)/$(VERSION)
 NATIVE := $(OUT)/routeros2ray-$(VERSION)
 ARM := $(OUT)/routeros2ray-linux-arm64-$(VERSION)
 OFFLINE := $(OUT)/index-$(VERSION).html
-IMAGE := $(OUT)/lte-studio-v2-$(VERSION).tar
+IMAGE := $(OUT)/routeros2ray-$(VERSION).tar
 ZIP := $(OUT)/routeros2ray-arm64-$(VERSION).zip
 GO_FLAGS := -buildvcs=false -trimpath -ldflags="-s -w -X routeros2ray/internal/webui.version=$(VERSION)"
-SOURCES := $(wildcard cmd/routeros2ray/*.go internal/studio/*.go internal/studio/*.crt internal/webui/*) go.mod VERSION
+SOURCES := $(wildcard cmd/routeros2ray/*.go internal/service/*.go internal/service/*.crt internal/webui/*) go.mod VERSION
 DIAGRAMS := $(patsubst %.dot,%.png,$(wildcard docs/diagrams/*.dot))
 DOCS := README.md $(wildcard docs/*.md) $(DIAGRAMS)
 SCRIPTS := $(wildcard routeros/*.rsc) scripts/deploy.py
@@ -38,7 +38,7 @@ test: offline
 	$(NODE) tests/browser-test.mjs
 	$(PYTHON) tests/deploy-test.py
 integration: $(XRAY_TEST_BINARY) $(GEO_DIR)/geoip.dat $(GEO_DIR)/geosite.dat
-	XRAY_TEST_BINARY="$(abspath $(XRAY_TEST_BINARY))" XRAY_LOCATION_ASSET="$(abspath $(GEO_DIR))" $(GO) test -buildvcs=false -count=1 -run TestXray ./internal/studio
+	XRAY_TEST_BINARY="$(abspath $(XRAY_TEST_BINARY))" XRAY_LOCATION_ASSET="$(abspath $(GEO_DIR))" $(GO) test -buildvcs=false -count=1 -run TestXray ./internal/service
 $(NATIVE): $(SOURCES)
 	@mkdir -p $(@D)
 	CGO_ENABLED=0 $(GO) build $(GO_FLAGS) -o $@ $(APP)

@@ -1,4 +1,4 @@
-package studio
+package service
 
 import (
 	"strings"
@@ -18,14 +18,14 @@ func TestRouterDefaultsAndCustomSubnet(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	a.Router = Router{LANBridge: "lan", LANCIDR: "10.10.10.0/24", LANAddress: "10.10.10.1", AdminIP: "10.10.10.20", ContainerBridge: "br-proxy", VETH: "veth-proxy", ContainerCIDR: "10.20.30.0/29", Disk: "disk1", LayerDir: "disk1/studio2-layers"}
+	a.Router = Router{LANBridge: "lan", LANCIDR: "10.10.10.0/24", LANAddress: "10.10.10.1", AdminIP: "10.10.10.20", ContainerBridge: "br-proxy", VETH: "veth-proxy", ContainerCIDR: "10.20.30.0/29", Disk: "disk1", LayerDir: "disk1/routeros2ray-layers"}
 	a.Providers[0].Source = "10.20.30.2"
 	a.Providers[1].Source = "10.20.30.3"
 	a.Providers[2].Source = "10.20.30.4"
 	if err := a.upgrade(); err != nil {
 		t.Fatal(err)
 	}
-	if a.Router.RootDir != "disk1/studio2-root" || a.Router.EditorIP != "10.20.30.2" {
+	if a.Router.RootDir != "disk1/routeros2ray-root" || a.Router.EditorIP != "10.20.30.2" {
 		t.Fatalf("filled %+v", a.Router)
 	}
 	if a.Router.LayerDir != "" {

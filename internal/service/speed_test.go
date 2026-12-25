@@ -1,4 +1,4 @@
-package studio
+package service
 
 import (
 	"context"
@@ -36,7 +36,7 @@ func TestSpeedProviderValidation(t *testing.T) {
 	if err := a.upgrade(); err != nil {
 		t.Fatal(err)
 	}
-	s := &studio{listen: "127.0.0.1"}
+	s := &service{listen: "127.0.0.1"}
 	if _, err := s.speedProvider(context.Background(), a, "missing"); err == nil {
 		t.Fatal("unknown provider accepted")
 	}
@@ -50,11 +50,11 @@ func TestSpeedRequest(t *testing.T) {
 	if err := a.upgrade(); err != nil {
 		t.Fatal(err)
 	}
-	s := &studio{addr: "127.0.0.1:8090", active: a, dir: t.TempDir(), revision: 7, listen: "127.0.0.1"}
+	s := &service{addr: "127.0.0.1:8090", active: a, dir: t.TempDir(), revision: 7, listen: "127.0.0.1"}
 	req := httptest.NewRequest(http.MethodPost, "http://"+s.addr+"/speed", strings.NewReader(`{"revision":7,"settings":{}}`))
 	req.Header.Set("Origin", "http://"+s.addr)
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-DLX", "1")
+	req.Header.Set("X-RouterOS2Ray", "1")
 	w := httptest.NewRecorder()
 	s.ServeHTTP(w, req)
 	if w.Code != 400 || !strings.Contains(w.Body.String(), "profile or a provider") {

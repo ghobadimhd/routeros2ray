@@ -1,4 +1,4 @@
-package studio
+package service
 
 import (
 	"fmt"
@@ -42,17 +42,17 @@ func defaultRouter() Router {
 		LANCIDR:          "192.168.88.0/24",
 		LANAddress:       "192.168.88.1",
 		AdminIP:          "192.168.88.102",
-		ContainerBridge:  "br-dlx",
-		VETH:             "veth-dlx",
+		ContainerBridge:  "br-routeros2ray",
+		VETH:             "veth-routeros2ray",
 		ContainerCIDR:    "172.31.208.0/29",
 		ContainerGateway: "172.31.208.1",
 		EditorIP:         "172.31.208.2",
 		Disk:             "usb1-part1",
-		RootDir:          "usb1-part1/studio2-root",
-		ConfigDir:        "usb1-part1/dlx-config",
-		Image:            "usb1-part1/lte-studio-v2.tar",
-		Container:        "lte-studio-v2",
-		MountList:        "STUDIO2",
+		RootDir:          "usb1-part1/routeros2ray-root",
+		ConfigDir:        "usb1-part1/routeros2ray-config",
+		Image:            "usb1-part1/routeros2ray.tar",
+		Container:        "routeros2ray",
+		MountList:        "ROUTEROS2RAY",
 		Memory:           268435456,
 		UIPort:           8090,
 		ListenFrom:       2080,
@@ -93,14 +93,14 @@ func (r Router) filled() Router {
 		r.Disk = d.Disk
 	}
 	if r.RootDir == "" {
-		r.RootDir = r.Disk + "/studio2-root"
+		r.RootDir = r.Disk + "/routeros2ray-root"
 	}
 	r.LayerDir = ""
 	if r.ConfigDir == "" {
-		r.ConfigDir = r.Disk + "/dlx-config"
+		r.ConfigDir = r.Disk + "/routeros2ray-config"
 	}
 	if r.Image == "" {
-		r.Image = r.Disk + "/lte-studio-v2.tar"
+		r.Image = r.Disk + "/routeros2ray.tar"
 	}
 	if r.Container == "" {
 		r.Container = d.Container

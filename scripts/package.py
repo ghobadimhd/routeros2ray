@@ -29,7 +29,7 @@ def image(target, app, release, geo):
     verify("arm64", release)
     buffer = io.BytesIO()
     with zipfile.ZipFile(release) as core, tarfile.open(fileobj=buffer, mode="w") as layer:
-        add(layer, "studio", app.read_bytes(), 0o755)
+        add(layer, "routeros2ray", app.read_bytes(), 0o755)
         add(layer, "xray", core.read("xray"), 0o755)
         add(layer, "LICENSE.xray", core.read("LICENSE"))
         for name in ("geoip.dat", "geosite.dat"):
@@ -37,7 +37,7 @@ def image(target, app, release, geo):
     layer = buffer.getvalue()
     config = encode({
         "architecture": "arm64", "os": "linux",
-        "config": {"Entrypoint": ["/studio"], "Env": [
+        "config": {"Entrypoint": ["/routeros2ray"], "Env": [
             "GOMEMLIMIT=96MiB", "GOMAXPROCS=2", "XRAY_LOCATION_ASSET=/"],
             "ExposedPorts": {"8090/tcp": {}}},
         "rootfs": {"type": "layers", "diff_ids": ["sha256:" + digest(layer)]},
