@@ -1,0 +1,21 @@
+digraph traffic {
+ graph [rankdir=TB, bgcolor="white", pad=.25, nodesep=.35, ranksep=.5, fontname="DejaVu Sans"]
+ node [shape=box, style="rounded,filled", fontname="DejaVu Sans", fontsize=12, color="#93aebe", fillcolor="#f2f6f8", margin=".19,.12"]
+ edge [fontname="DejaVu Sans", fontsize=10, color="#557587", fontcolor="#304e60", penwidth=1.5]
+ client [label="LAN device\nSOCKS5 192.168.88.1:2080"]
+ nat [label="RouterOS destination NAT\nSend port 2080 to 172.31.208.2:2080"]
+ xray [label="Xray inside the container\nChoose a profile and a provider for this listener",fillcolor="#d9f6f0",color="#168579"]
+ client -> nat -> xray
+ {rank=same; a;b}
+ a [label="Provider A\nXray source 172.31.208.3",fillcolor="#d9f6f0",color="#168579"]
+ b [label="Provider B\nXray source 172.31.208.2",fillcolor="#e8f2ff",color="#427ccd"]
+ xray -> a [label="  One connection",color="#168579"]
+ xray -> b [label="  Another connection",color="#427ccd"]
+ a -> rule7 [color="#168579"]
+ b -> rule9 [color="#427ccd"]
+ rule7 [label="Table dlx-wan3\nSource NAT: 192.168.10.2\nether2 to 192.168.10.1"]
+ rule9 [label="Table dlx-wan2\nSource NAT: 192.168.20.2\nether4 to 192.168.20.1"]
+ vpn [label="VPN server\nConnects to the requested website",fillcolor="#fff3dc",color="#b69153"]
+ rule7 -> vpn [color="#168579"]
+ rule9 -> vpn [color="#427ccd"]
+}

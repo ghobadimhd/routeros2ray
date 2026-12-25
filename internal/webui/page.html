@@ -1,0 +1,69 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RouterOS2Ray · Proxy routing</title><style>/* CSS */</style></head><body>
+<header><div class="wrap"><div class="brand">RouterOS2Ray</div><div class="spacer"></div><span id="state" class="tag">Offline editor</span><span id="health"></span><button id="add">+ Add listener</button></div>
+<nav class="wrap" aria-label="Workspace"><button data-tab="listeners" aria-current="page">Listeners</button><button data-tab="profiles">Profiles</button><button data-tab="providers">Providers</button><button data-tab="policies">Routing policies</button><button data-tab="router">RouterOS</button><button data-tab="settings">Settings</button></nav></header>
+<main class="wrap">
+<div class="msg" id="msg" role="status"></div>
+<section data-page="listeners"><div id="listeners"></div>
+<section id="topology" aria-labelledby="topologyTitle">
+ <div class="topTools"><h2 id="topologyTitle">Route topology</h2><label>Trace <select id="trace"></select></label><div class="spacer"></div><span class="legend selected">Selected route</span><span class="legend">Other routes</span></div>
+ <div id="mapBoard"><canvas id="wires" aria-hidden="true"></canvas><div id="mapNodes"></div></div>
+ <div id="mapMobile"></div>
+</section>
+</section>
+<section data-page="profiles" hidden class="panel"><div class="bar"><h2>Server profiles</h2><div class="actions"><button id="import">Import profiles</button><details id="addMenu"><summary>+ Add profile</summary><div id="protocolMenu"></div></details></div></div><div id="profiles"></div></section>
+<section data-page="providers" hidden class="panel"><div class="bar"><h2>Connection paths</h2><button id="newPath">+ Add provider</button></div><div class="diagram" id="paths"></div></section>
+<section data-page="policies" hidden class="panel"><div class="bar"><h2>Routing policies</h2><button id="newPolicy">+ Add policy</button></div><div id="policies"></div></section>
+<section data-page="router" hidden class="panel"><h2>Configure RouterOS</h2><div id="routerGuide"></div></section>
+<section data-page="settings" hidden class="panel"><h2>Shared traffic rules</h2>
+<label class="switch">Iranian destinations direct<input type="checkbox" id="iran"></label>
+<label class="switch">Block advertising domains<input type="checkbox" id="ads"></label>
+<label class="switch">Block QUIC (UDP 443)<input type="checkbox" id="quic"></label>
+<label class="switch">BitTorrent direct<input type="checkbox" id="torrent"></label>
+<div class="actions" id="control" hidden><button id="restart">Restart Xray</button><button id="restore">Restore backup</button></div></section>
+<div class="actions" id="saveBar"><span id="dirty"></span><button id="discard">Discard</button><button id="apply" class="primary">Export setup</button></div>
+</main>
+<dialog id="review"><h2>Review changes</h2><div id="diff"></div><div class="actions"><button id="cancelReview">Back</button><button id="commit" class="primary">Apply &amp; restart</button></div></dialog>
+<dialog id="results"><div class="bar"><h2>Path tests</h2><button id="closeTest">Close</button></div><div id="testRows"></div><button id="rollback" hidden>Restore previous setup</button></dialog>
+<dialog id="modal"><div class="bar"><h2 id="title"></h2><button id="close" class="flat">Close</button></div><p class="sub" id="note"></p>
+<div id="importFields"><textarea id="paste" aria-label="Profile links or JSON" placeholder="Paste links, one per line, or JSON…" spellcheck="false"></textarea><div class="actions"><button id="load" class="primary">Import</button><button id="browse">Choose file</button><input id="file" type="file" accept=".json,.txt" hidden></div></div>
+<form id="profileFields" autocomplete="off"><div class="fields">
+<label class="field full">Profile name<input id="name" type="text" required maxlength="80"></label>
+<fieldset class="full"><legend>Internet providers</legend><div id="bindings"></div><p class="hint">Select one link or balance new connections across several.</p></fieldset>
+<label class="field">Protocol<select id="proto"></select></label>
+<label class="field">Transport<select id="transport"><option value="ws">WebSocket</option><option value="tcp">TCP</option><option value="grpc">gRPC</option><option value="httpupgrade">HTTPUpgrade</option><option value="xhttp">XHTTP</option><option value="hysteria">Hysteria2</option></select></label>
+<label class="field">Server<input id="address" type="text" required></label><label class="field">Port<input id="port" type="number" min="1" max="65535" required></label>
+<label class="field full"><span id="secretLabel">UUID or password</span><input id="secret" type="password" autocomplete="new-password"></label>
+<label class="field">Security<select id="security"><option value="tls">TLS</option><option value="none">None</option><option value="reality">REALITY</option></select></label>
+<label class="field" id="methodField">Encryption method<input id="method" type="text"></label>
+<label class="field">TLS server name<input id="sni" placeholder="Same as server" type="text"></label><label class="field">WebSocket host<input id="host" type="text"></label>
+<label class="field" id="usernameField">Username<input id="username" type="text"></label>
+<label class="field" id="fpField">TLS fingerprint<input id="fingerprint" type="text" placeholder="Optional"></label>
+<label class="field" id="flowField">Flow<select id="flow"><option value="">None</option><option>xtls-rprx-vision</option></select></label>
+<label class="field full" id="keyField">REALITY public key<input id="publicKey" type="text"></label>
+<label class="field" id="shortField">Short ID<input id="shortId" type="text"></label>
+<label class="field full">Path or gRPC service<input id="path" type="text"></label>
+</div><div class="actions"><button class="primary">Save profile</button></div></form><div id="err" class="msg" role="alert"></div></dialog>
+<dialog id="removeDialog" aria-labelledby="removeTitle">
+ <h2 id="removeTitle"></h2>
+ <p id="removeDetails" class="sub"></p>
+ <label id="replacementField" class="field">Replacement provider<select id="replacement"></select></label>
+ <p id="removeImpact" class="hint"></p>
+ <p class="hint">This edits the app configuration only. RouterOS routes and firewall rules stay in place.</p>
+ <details id="removeCmd"><summary>Optional RouterOS cleanup commands</summary>
+ <p class="hint">Copy these before removing the provider. Run them manually only after applying the new configuration.</p>
+ <pre id="removeText"></pre></details>
+ <div class="actions"><button id="cancelRemoval">Cancel</button><button id="confirmRemoval" class="primary">Remove from draft</button></div>
+</dialog>
+<dialog id="pathDialog"><div class="bar"><h2 id="pathTitle"></h2><button id="closePath" class="flat">Close</button></div>
+<p class="sub" id="pathHelp"></p><div class="mono" id="pathSlot"></div>
+<form id="pathForm"><div class="fields">
+<label class="field">Provider name<input id="provider-name" type="text" required maxlength="60" placeholder="Fiber"></label>
+<label class="field">WAN interface<input id="provider-interface" type="text" required placeholder="ether3"></label>
+<label class="field">Gateway IPv4<input id="provider-gateway" type="text" required placeholder="192.168.8.1"></label>
+<label class="field">Router WAN IPv4<input id="provider-wan" type="text" required placeholder="192.168.8.2"></label>
+<label class="field full">Container source IPv4<select id="provider-source" required></select><span class="hint">Choose a free address on veth-dlx. If you change it, follow the RouterOS commands before applying.</span></label>
+<label class="field full">DNS resolver IPv4 (optional)<input id="provider-dns" type="text" inputmode="decimal" placeholder="Use app default"><span class="hint">Xray can send DNS queries to this address through this provider. This does not change router or client DNS settings.</span></label>
+</div><div class="actions"><button id="savePath" class="primary">Add and show commands</button></div></form>
+<div id="commands" hidden><div class="actions"><button id="setupPlan">Setup</button><button id="removePlan">Removal</button><button id="copyPlan" class="primary">Copy commands</button></div>
+<h3 id="planMode"></h3><pre id="planText"></pre><p class="hint">Run each numbered step in WinBox and stop at each check. The policy table sends this container source to the modem. The firewall allows that path and NAT uses the WAN IP. The main default route stays unchanged.</p></div><div id="pathError" class="msg" role="alert"></div></dialog>
+<script>/* JS */</script></body></html>

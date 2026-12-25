@@ -1,0 +1,16 @@
+digraph control {
+ graph [rankdir=TB,bgcolor="white",pad=.25,nodesep=.35,ranksep=.5]
+ node [shape=box, style="rounded,filled",fontname="DejaVu Sans",fontsize=12,color="#93aebe",fillcolor="#f2f6f8",margin=".19,.12"]
+ edge [fontname="DejaVu Sans",fontsize=10,color="#557587",fontcolor="#304e60",penwidth=1.5]
+ pc [label="Admin computer\nOpen 172.31.208.2:8090"]
+ filter [label="RouterOS firewall\nAllow the selected LAN address"]
+ studio [label="RouterOS2Ray in the container\nBuild and check the new config",fillcolor="#d9f6f0",color="#168579"]
+ disk [label="USB storage\n/config maps to dlx-config\nSave the setup and its backup"]
+ xray [label="Xray process\nRestart and check every listener",fillcolor="#e8f2ff",color="#427ccd"]
+ terminal [label="WinBox terminal\nYou run the RouterOS commands",fillcolor="#fff3dc",color="#b69153"]
+ pc -> filter -> studio
+ studio -> xray [label="  Apply & restart"]
+ studio -> disk [label="  Read and write",dir=both]
+ pc -> terminal [label="  Manual setup",color="#b69153"]
+ terminal -> filter [label="  Manage rules",color="#b69153"]
+}

@@ -1,0 +1,10 @@
+dist/
+*.dat
+*.tar
+*.zip
+*.db*
+*.json
+.env
+
+.cache/
+__pycache__/
