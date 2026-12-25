@@ -119,7 +119,7 @@ function routerPlan(p,list,remove=false){
  return lines.join('\n');
 }
 function showPaths(){
- $('paths').innerHTML=paths().map(p=>'<div class="item'+(pathEdit?.id===p.id&&!$('providerEditor').hidden?' selected':'')+'"><div><b>'+esc(p.name)+'</b><small>'+esc(p.interface)+' · '+sourceIP(p)+'</small><small>WAN '+esc(p.wan)+' · gateway '+esc(p.gateway)+(p.dns?' · DNS '+esc(p.dns):'')+'</small></div><button data-plan="'+esc(p.id)+'">Router commands</button><button data-edit-path="'+esc(p.id)+'">Edit</button><button data-drop="'+esc(p.id)+'">Remove</button></div>').join('')||'<p class="empty">Add a provider to choose how your proxy traffic reaches the internet.</p>';
+ $('paths').innerHTML=paths().map(p=>'<div class="item'+(pathEdit?.id===p.id&&!$('providerEditor').hidden?' selected':'')+'"><div><b>'+esc(p.name)+'</b><small>'+esc(p.interface)+' · '+sourceIP(p)+'</small><small>WAN '+esc(p.wan)+' · gateway '+esc(p.gateway)+(p.dns?' · DNS '+esc(p.dns):'')+'</small></div><button data-plan="'+esc(p.id)+'">Router commands</button><button data-speed-provider="'+esc(p.id)+'" '+(!hosted?'disabled':'')+'>Speed test</button><button data-edit-path="'+esc(p.id)+'">Edit</button><button data-drop="'+esc(p.id)+'">Remove</button></div>').join('')||'<p class="empty">Add a provider to choose how your proxy traffic reaches the internet.</p>';
  $('newPath').disabled=!nextSlot();
  if(pathEdit&&!$('providerEditor').hidden&&!paths().some(p=>p.id===pathEdit.id))$('providerEditor').hidden=true;
 }

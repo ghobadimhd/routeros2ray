@@ -24,11 +24,11 @@ The intended path is provider → profile → routing policy → listener. A pro
 
 Settings version 5 migrates earlier listener-specific provider/profile assignments. When the same old profile was used with different provider choices, migration creates variants. Preserve existing behavior and saved credentials when changing migration or applying a draft. The UI's topology is a preview, while tests run separately from production routing.
 
-`Apply & restart` validates a candidate with Xray, starts it, saves settings and attempts rollback on failure. The UI polls status. Each path test runs in a separate Xray process and must not affect load-balancer decisions. HTTPS tests verify certificates using the embedded Google Trust Services root in `internal/studio/gts-root-r1.crt`.
+`Apply & restart` validates a candidate with Xray, starts it, saves settings and attempts rollback on failure. The UI polls status. Each path test runs in a separate Xray process and must not affect load-balancer decisions. HTTPS tests verify certificates using the embedded Google Trust Services roots in `internal/studio/gts-root-r1.crt` and `internal/studio/gts-root-r4.crt`. Profile speed tests use a separate Xray process. Provider speed tests send traffic from that provider source address and do not use a profile.
 
 ## Build and verification
 
-Run `make` for Go tests, browser-script tests, Xray validation and the ARM64 release. The outputs include the version from `VERSION`, for example `dist/lte-studio-v2-4.0.8.tar`, `dist/routeros2ray-arm64-4.0.8.zip` and `dist/index-4.0.8.html`. Build assets are pinned and verified by `scripts/assets.py` and cached under `.cache/`.
+Run `make` for Go tests, browser-script tests, Xray validation and the ARM64 release. Each version is written to its own folder under `dist/`, for example `dist/4.0.12/lte-studio-v2-4.0.12.tar`, `dist/4.0.12/routeros2ray-arm64-4.0.12.zip` and `dist/4.0.12/index-4.0.12.html`. A later version does not replace files from an earlier one. Build assets are pinned and verified by `scripts/assets.py` and cached under `.cache/`.
 
 For the Xray route-explanation regression test, run `R2R_LOOPBACK_TEST=1 make integration`. It needs loopback TCP access. The router image is built by `scripts/package.py`; keep RouterOS container extraction compatibility in mind. Test UI changes in a browser with synthetic data before deploying, then verify the live editor and SOCKS path when authorized.
 

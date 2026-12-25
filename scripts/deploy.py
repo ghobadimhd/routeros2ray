@@ -48,7 +48,7 @@ def defaults():
         "root_dir": "usb1-part1/studio2-root",
         "config_dir": "usb1-part1/dlx-config",
         "image": "usb1-part1/lte-studio-v2.tar",
-        "local_image": f"dist/lte-studio-v2-{app_version()}.tar",
+        "local_image": f"dist/{app_version()}/lte-studio-v2-{app_version()}.tar",
         "container": "lte-studio-v2",
         "mount_list": "STUDIO2",
         "memory": 268435456,

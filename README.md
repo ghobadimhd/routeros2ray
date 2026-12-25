@@ -17,7 +17,7 @@ On Linux x86-64, install Go 1.22 or later, Node.js 18 or later, Python 3.9 or la
 make
 ```
 
-The first build downloads public Xray and routing files. The build checks their SHA-256 values and keeps them in `.cache/`. Open `dist/index-VERSION.html` for the offline editor, using the version in the `VERSION` file. Extract `dist/routeros2ray-arm64-VERSION.zip` for the router installation. The image inside is `lte-studio-v2-VERSION.tar`. Copy it to the router as `lte-studio-v2.tar`, or let the deploy script do that.
+The first build downloads public Xray and routing files. The build checks their SHA-256 values and keeps them in `.cache/`. Open `dist/VERSION/index-VERSION.html` for the offline editor, using the version in the `VERSION` file. Extract `dist/VERSION/routeros2ray-arm64-VERSION.zip` for the router installation. The image inside is `lte-studio-v2-VERSION.tar`. Copy it to the router as `lte-studio-v2.tar`, or let the deploy script do that.
 
 ## Use the app
 
@@ -25,10 +25,10 @@ The first build downloads public Xray and routing files. The build checks their 
 2. Choose **Add provider** under **Providers** and follow its **Router commands**.
 3. Select **Import profiles** and paste a share link, or use **Add profile**. You can also import supported Xray JSON.
 4. Assign one or more providers to each profile. Create a routing policy with a default profile. Add a LAN listener, for example SOCKS5 on port 2080, and choose its policy.
-5. Check the **Route topology** diagram on any tab. Use **Trace** to follow a listener, policy, profile, or provider.
+5. Check the **Route topology** diagram on any tab. Use **Trace** to filter the diagram. Click a listener, policy, profile, or provider in the diagram to open its settings.
 6. Press **Apply & restart**. Check your connection using the test in the setup guide.
 
-There are no preset providers, profiles, or listeners. Each provider row has commands, edit, and remove controls. Each listener row has a destination box, **Explain route**, **Edit**, and **Remove**. Select multiple providers on a profile to share new VPN connections across those links. Use **Test route** on a profile to check its providers. **Explain route** shows the matching path and highlights it in the topology. RouterOS changes are manual.
+There are no preset providers, profiles, or listeners. Each provider row has commands, edit, and remove controls. Each listener row has a destination box, **Explain route**, **Edit**, and **Remove**. Select multiple providers on a profile to share new VPN connections across those links. Use **Test route** on a profile to check its providers. Use **Speed test** next to it to measure download speed through that profile. Use **Speed test** on a provider, or on the provider in the diagram, to measure raw speed without a profile. The provider card shows the route test with its profile name, the direct speed, and the profile speed. **Explain route** shows the matching path and highlights it in the topology. RouterOS changes are manual.
 
 The offline editor exports and restores a setup file from **Settings**. Keep that file private because it contains your credentials.
 

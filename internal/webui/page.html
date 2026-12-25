@@ -1,9 +1,9 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RouterOS2Ray · Proxy routing</title><style>/* CSS */</style></head><body>
-<header><div class="wrap"><div class="brand">RouterOS2Ray</div><span id="appVersion">VERSION</span><div class="spacer"></div><span id="state" class="tag">Offline editor</span><span id="health"></span></div>
-<nav class="wrap" aria-label="Workspace"><button data-tab="listeners" aria-current="page">Listeners</button><button data-tab="profiles">Profiles</button><button data-tab="providers">Providers</button><button data-tab="policies">Routing policies</button><button data-tab="router">RouterOS</button><button data-tab="settings">Settings</button></nav></header>
+<header><div class="wrap headerBar"><div class="brand">RouterOS2Ray</div><span id="appVersion">VERSION</span><nav aria-label="Workspace"><button data-tab="listeners" aria-current="page">Listeners</button><button data-tab="policies">Routing policies</button><button data-tab="profiles">Profiles</button><button data-tab="providers">Providers</button><button data-tab="router">RouterOS</button><button data-tab="settings">Settings</button></nav><div class="spacer"></div><span id="state" class="tag">Offline editor</span><span id="health"></span></div></header>
 <main class="wrap">
 <div class="msg" id="msg" role="status"></div>
-<section data-page="listeners" class="panel"><div class="bar"><h2>Listeners</h2><button id="add">+ Add listener</button></div><div id="listenerList"></div><div id="explanation" role="status"></div></section>
+<div class="actions" id="saveBar"><span id="dirty"></span><button id="discard">Discard</button><button id="apply" class="primary">Apply &amp; restart</button></div>
+<section data-page="listeners" class="panel"><div class="bar"><h2>Listeners</h2><button id="add">Add listener</button></div><div id="listenerList"></div><div id="explanation" role="status"></div></section>
 <dialog id="listenerDialog" aria-labelledby="listenerTitle">
  <div class="bar"><h2 id="listenerTitle">Edit listener</h2><button id="closeListener" class="flat" type="button">Close</button></div>
  <p class="sub">Choose the LAN port and the routing policy for this listener.</p>
@@ -17,7 +17,7 @@
  <div class="field"><b>Default profile</b><button id="listenerPolicyJump" type="button">Set up policy ↗</button></div>
  <div class="actions"><button id="copyEndpoint" type="button">Copy address</button><button id="removeListener" type="button">Remove</button></div>
 </dialog>
-<section data-page="profiles" hidden class="panel"><div class="bar"><h2>Profiles</h2><div class="actions"><button id="import">Import profiles</button><details id="addMenu"><summary>+ Add profile</summary><div id="protocolMenu"></div></details></div></div><div id="profiles"></div>
+<section data-page="profiles" hidden class="panel"><div class="bar"><h2>Profiles</h2><div class="actions"><button id="import">Import profiles</button><details id="addMenu"><summary>Add profile</summary><div id="protocolMenu"></div></details></div></div><div id="profiles"></div>
 <div id="profileEditor" hidden class="editor"><div class="blue"><b id="profileTitle">Edit profile</b><button id="closeProfile" type="button">Close</button></div><div class="editBody">
 <p class="sub" id="profileHelp">Choose the server protocol and transport. TLS certificates are verified.</p>
 <form id="profileFields" autocomplete="off"><div class="fields">
@@ -38,7 +38,7 @@
 <label class="field full">Path or gRPC service<input id="path" type="text"></label>
 </div><div class="actions"><button class="primary">Save profile</button></div></form><div id="err" class="msg" role="alert"></div>
 </div></div></section>
-<section data-page="providers" hidden class="panel"><div class="bar"><h2>Providers</h2><button id="newPath">+ Add provider</button></div><div id="paths"></div>
+<section data-page="providers" hidden class="panel"><div class="bar"><h2>Providers</h2><button id="newPath">Add provider</button></div><div id="paths"></div>
 <div id="providerEditor" hidden class="editor"><div class="blue"><b id="pathTitle"></b><button id="closePath" type="button">Close</button></div><div class="editBody">
 <p class="sub" id="pathHelp"></p><div class="mono" id="pathSlot"></div>
 <form id="pathForm"><div class="fields">
@@ -52,9 +52,9 @@
 <div id="commands" hidden><div class="actions"><button id="setupPlan">Setup</button><button id="removePlan">Removal</button><button id="copyPlan" class="primary">Copy commands</button></div>
 <h3 id="planMode"></h3><pre id="planText"></pre><p class="hint">Run each numbered step in WinBox and stop at each check. The policy table sends this container source to the modem. The firewall allows that path and NAT uses the WAN IP. The main default route stays unchanged.</p></div><div id="pathError" class="msg" role="alert"></div>
 </div></div></section>
-<section data-page="policies" hidden class="panel"><div class="bar"><h2>Routing policies</h2><button id="newPolicy">+ Add policy</button></div><div id="policies"></div></section>
-<section data-page="router" hidden class="panel"><h2>Configure RouterOS</h2><div id="routerGuide"></div></section>
-<section data-page="settings" hidden class="panel"><h2>Shared traffic rules</h2>
+<section data-page="policies" hidden class="panel"><div class="bar"><h2>Routing policies</h2><button id="newPolicy">Add policy</button></div><div id="policies"></div></section>
+<section data-page="router" hidden class="panel"><div class="bar"><h2>Configure RouterOS</h2></div><div class="card"><div id="routerGuide"></div></div></section>
+<section data-page="settings" hidden class="panel"><div class="bar"><h2>Shared traffic rules</h2></div><div class="card">
 <label class="switch">Iranian destinations direct<input type="checkbox" id="iran"></label>
 <label class="switch">Block advertising domains<input type="checkbox" id="ads"></label>
 <label class="switch">Block QUIC (UDP 443)<input type="checkbox" id="quic"></label>
@@ -85,8 +85,7 @@
 <h2 class="settingsHead">Setup file</h2>
 <p class="sub">Export a private setup file, or restore one into this draft. The file contains credentials. Keep it private.</p>
 <div class="actions"><button id="exportSetup" type="button">Export setup</button><button id="restoreSetup" type="button">Restore setup</button><input id="setupFile" type="file" accept=".json,application/json" hidden></div>
-<div class="actions" id="control" hidden><button id="restart">Restart Xray</button><button id="restore">Restore backup</button></div></section>
-<div class="actions" id="saveBar"><span id="dirty"></span><button id="discard">Discard</button><button id="apply" class="primary">Apply &amp; restart</button></div>
+<div class="actions" id="control" hidden><button id="restart">Restart Xray</button><button id="restore">Restore backup</button></div></div></section>
 <section id="topology" aria-labelledby="topologyTitle">
  <div class="topTools"><h2 id="topologyTitle">Route topology</h2><label>Trace <select id="trace"></select></label><div class="spacer"></div><span class="legend selected">Selected route</span><span class="legend">Other routes</span></div>
  <div id="mapBoard"><canvas id="wires" aria-hidden="true"></canvas><div id="mapNodes"></div></div>
@@ -94,7 +93,7 @@
 </section>
 </main>
 <dialog id="review"><h2>Review changes</h2><div id="diff"></div><div class="actions"><button id="cancelReview">Back</button><button id="commit" class="primary">Apply &amp; restart</button></div></dialog>
-<dialog id="results"><div class="bar"><h2>Path tests</h2><button id="closeTest">Close</button></div><div id="testRows"></div><button id="rollback" hidden>Restore previous setup</button></dialog>
+<dialog id="results"><div class="bar"><h2 id="resultsTitle">Path tests</h2><button id="closeTest">Close</button></div><div id="testRows"></div><button id="rollback" hidden>Restore previous setup</button></dialog>
 <dialog id="modal"><div class="bar"><h2 id="title"></h2><button id="close" class="flat">Close</button></div><p class="sub" id="note"></p>
 <div id="importFields"><textarea id="paste" aria-label="Profile links or JSON" placeholder="Paste links, one per line, or JSON…" spellcheck="false"></textarea><div class="actions"><button id="load" class="primary">Import</button><button id="browse">Choose file</button><input id="file" type="file" accept=".json,.txt" hidden></div></div>
 <div id="errImport" class="msg" role="alert"></div></dialog>

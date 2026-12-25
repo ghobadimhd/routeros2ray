@@ -18,13 +18,13 @@ The first build needs internet access. Later builds can use the files in `.cache
 | `make` or `make all` | Run all tests and build the full release. |
 | `make test` | Run Go unit tests and JavaScript tests. No downloads. |
 | `make integration` | Check example configurations with the real Xray binary. |
-| `make offline` | Create `dist/index-VERSION.html`. Open it in your browser. |
-| `make native` | Build `dist/routeros2ray-VERSION` for the current computer. |
-| `make arm64` | Build `dist/routeros2ray-linux-arm64-VERSION` for the router. |
-| `make image` | Create `dist/lte-studio-v2-VERSION.tar`, the RouterOS image. |
-| `make package` or `make build` | Create `dist/routeros2ray-arm64-VERSION.zip` with the image, editor, scripts and guides. |
+| `make offline` | Create `dist/VERSION/index-VERSION.html`. Open it in your browser. |
+| `make native` | Build `dist/VERSION/routeros2ray-VERSION` for the current computer. |
+| `make arm64` | Build `dist/VERSION/routeros2ray-linux-arm64-VERSION` for the router. |
+| `make image` | Create `dist/VERSION/lte-studio-v2-VERSION.tar`, the RouterOS image. |
+| `make package` or `make build` | Create `dist/VERSION/routeros2ray-arm64-VERSION.zip` with the image, editor, scripts and guides. |
 
-`VERSION` is the number in the `VERSION` file. For example, version 4.0.8 creates `dist/lte-studio-v2-4.0.8.tar`.
+`VERSION` is the number in the `VERSION` file. Each version is written to its own folder under `dist/`. For example, version 4.0.12 creates `dist/4.0.12/lte-studio-v2-4.0.12.tar`. A later version does not replace files from an earlier one.
 | `make diagrams` | Build the diagrams from the Graphviz files in `docs/diagrams/`. |
 | `make clean` | Remove `dist/`. Keep the download cache. |
 
@@ -36,7 +36,7 @@ The download list and SHA-256 checks are in `scripts/assets.py`. The app uses:
 - [v2fly GeoIP](https://github.com/v2fly/geoip/releases/tag/202612050636) for IP ranges.
 - [Iran-v2ray-rules GeoSite](https://github.com/Chocolate4U/Iran-v2ray-rules/releases/tag/202612241154) for domain lists. The app needs the Iran, private and advertising lists.
 
-The app embeds the Google Trust Services R1 public certificate from the Mozilla CA bundle for the fixed HTTPS path test. Go also checks the system trust store when available. The build checks the archive before packing the image. When you change a version, change its SHA-256 value too. Remove only the old cached file and run `make` again. The tests use example credentials and do not connect to a VPN. To also check the route explanation with a local Xray process, run `R2R_LOOPBACK_TEST=1 make integration`. It needs permission to open a loopback TCP port.
+The app embeds the Google Trust Services R1 and R4 public certificates for HTTPS path tests and speed tests. R1 covers the path-test host. R4 covers speed.cloudflare.com. Go also checks the system trust store when available. The build checks the archive before packing the image. When you change a version, change its SHA-256 value too. Remove only the old cached file and run `make` again. The tests use example credentials and do not connect to a VPN. To also check the route explanation with a local Xray process, run `R2R_LOOPBACK_TEST=1 make integration`. It needs permission to open a loopback TCP port.
 
 For a build without downloads, provide the ARM64 ZIP and a folder with `geoip.dat` and `geosite.dat`. For the full test suite, also provide the native Xray binary.
 

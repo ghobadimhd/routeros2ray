@@ -234,7 +234,7 @@ func (s *studio) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(M{"settings": a, "running": s.alive(), "backup": err == nil, "revision": s.revision})
 		return
 	}
-	if r.Method != "POST" || !oneOf(r.URL.Path, "/apply", "/restore", "/restart", "/test", "/explain") {
+	if r.Method != "POST" || !oneOf(r.URL.Path, "/apply", "/restore", "/restart", "/test", "/explain", "/speed") {
 		http.NotFound(w, r)
 		return
 	}
@@ -246,6 +246,7 @@ func (s *studio) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Revision    uint64   `json:"revision"`
 		Settings    Settings `json:"settings"`
 		Profile     string   `json:"profile"`
+		Provider    string   `json:"provider"`
 		Destination string   `json:"destination"`
 		Port        int      `json:"port"`
 	}
@@ -269,7 +270,7 @@ func (s *studio) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	case "/restart":
 		a = s.active
-	case "/apply", "/test", "/explain":
+	case "/apply", "/test", "/explain", "/speed":
 		for i, p := range a.Profiles {
 			if p.Secret != "" {
 				continue
@@ -281,7 +282,11 @@ func (s *studio) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if r.URL.Path == "/test" || r.URL.Path == "/explain" {
+	if r.URL.Path == "/test" || r.URL.Path == "/explain" || r.URL.Path == "/speed" {
+		if input.Profile != "" && input.Provider != "" || r.URL.Path == "/speed" && input.Profile == "" && input.Provider == "" {
+			http.Error(w, "Choose a profile or a provider", 400)
+			return
+		}
 		if !s.probeMu.TryLock() {
 			http.Error(w, "A test is already running", 409)
 			return
@@ -291,9 +296,16 @@ func (s *studio) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		defer s.mu.Lock()
 		var results any
 		var err error
-		if r.URL.Path == "/explain" {
+		switch r.URL.Path {
+		case "/explain":
 			results, err = s.explain(r.Context(), a, input.Port, input.Destination)
-		} else {
+		case "/speed":
+			if input.Provider != "" {
+				results, err = s.speedProvider(r.Context(), a, input.Provider)
+			} else {
+				results, err = s.speedProfile(r.Context(), a, input.Profile)
+			}
+		default:
 			results, err = s.testProfile(r.Context(), a, input.Profile)
 		}
 		if err != nil {
@@ -322,7 +334,7 @@ func Serve() {
 	if err := s.load(); err != nil {
 		log.Print("Xray startup failed: ", err)
 	}
-	server := http.Server{Addr: s.addr, Handler: s, ReadHeaderTimeout: 4 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 55 * time.Second, IdleTimeout: 15 * time.Second, MaxHeaderBytes: 8192}
+	server := http.Server{Addr: s.addr, Handler: s, ReadHeaderTimeout: 4 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 90 * time.Second, IdleTimeout: 15 * time.Second, MaxHeaderBytes: 8192}
 	ctx, quit := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer quit()
 	go func() { <-ctx.Done(); server.Close() }()

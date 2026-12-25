@@ -31,6 +31,8 @@ A port check tells you that the local service is ready. Test a real website thro
 
 The UI polls GET /status every ten seconds while visible. Test route starts a separate Xray process with loopback HTTP ports, one per selected provider. It measures an HTTPS request to www.gstatic.com/generate_204, reports the stage and time, and exits. Tests do not update routing.
 
+**Speed test** on a profile uses the same separate Xray process and downloads from speed.cloudflare.com through each selected provider. **Speed test** on a provider sends the download from that provider source address and does not use a profile. Both report download speed in Mbit/s. The certificate check uses the embedded Google Trust Services roots R1 and R4.
+
 The app can also run `POST /restart` and `POST /restore`. `GET /state` returns the settings and process status. It omits passwords and UUIDs. The browser sends requests to the same web address. The service checks the host and origin before accepting changes.
 
 ## Files and folders
@@ -44,7 +46,7 @@ The app can also run `POST /restart` and `POST /restore`. `GET /state` returns t
 | `routeros/` | Scripts for manual use in WinBox. |
 | `scripts/` | Download and verify data, then build the image and ZIP. |
 | `docs/` | Guides and diagram sources. |
-| `dist/` | Files created by Make. |
+| `dist/VERSION/` | Files created by Make for that version. |
 | `.cache/` | Downloaded build inputs. |
 
 The browser preview uses the current draft. It shows the path for each listener, even if several listeners share one profile. It does not measure live traffic. The provider editor creates plain text commands. There is no API to run these commands on the router.
@@ -67,4 +69,4 @@ Version 5 stores the ordered list with each policy. An older listener gets a pol
 
 Xray shares one DNS resolver list across listeners. Resolver tags bind queries to each provider source IP; RouterOS policy routing takes care of the next hop.
 
-The topology stays visible on every tab. It shows listeners, then routing policies, then destination profiles, then providers. **Test route** belongs to a profile. It checks each provider used by that profile. Each listener row has a destination box and **Explain route**. The online Explain route action evaluates TCP port 443 using a separate Xray process. It keeps DNS rules and replaces traffic outbounds with tagged blackholes. After a successful explanation, the matching listener, policy, profile or Direct branch, and providers are highlighted in the topology. The offline editor previews explicit rules and warns when DNS or geo data can change the result. A custom Direct rule has a separate branch from the policy to the first provider. Shared Direct exceptions are controlled in Settings. Listener edits open in a dialog. Profile and provider edits open on the same page as the rest of the draft.
+The topology stays visible on every tab. It shows listeners, then routing policies, then destination profiles, then providers. **Trace** filters which paths are drawn. Clicking a diagram component opens that component's settings and does not change Trace. A Direct box opens Settings, where the shared Direct rules are set. **Test route** and **Speed test** belong to a profile. Test route checks each provider used by that profile, and the result names that profile. Speed test measures download speed through that profile. A provider row and the provider card in the diagram have **Speed test** for raw speed without a profile. The provider card shows the route result with the profile name, the direct speed, and any profile speed measured through that provider. Each listener row has a destination box and **Explain route**. The online Explain route action evaluates TCP port 443 using a separate Xray process. It keeps DNS rules and replaces traffic outbounds with tagged blackholes. After a successful explanation, the matching listener, policy, profile or Direct branch, and providers are highlighted in the topology. The offline editor previews explicit rules and warns when DNS or geo data can change the result. A custom Direct rule has a separate branch from the policy to the first provider. Shared Direct exceptions are controlled in Settings. Listener edits open in a dialog. Profile and provider edits open on the same page as the rest of the draft.

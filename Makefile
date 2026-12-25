@@ -10,11 +10,12 @@ GEO_DIR ?= $(CACHE)/geo
 XRAY_TEST_BINARY ?= $(CACHE)/xray
 APP := ./cmd/routeros2ray
 VERSION := $(shell cat VERSION)
-NATIVE := $(DIST)/routeros2ray-$(VERSION)
-ARM := $(DIST)/routeros2ray-linux-arm64-$(VERSION)
-OFFLINE := $(DIST)/index-$(VERSION).html
-IMAGE := $(DIST)/lte-studio-v2-$(VERSION).tar
-ZIP := $(DIST)/routeros2ray-arm64-$(VERSION).zip
+OUT := $(DIST)/$(VERSION)
+NATIVE := $(OUT)/routeros2ray-$(VERSION)
+ARM := $(OUT)/routeros2ray-linux-arm64-$(VERSION)
+OFFLINE := $(OUT)/index-$(VERSION).html
+IMAGE := $(OUT)/lte-studio-v2-$(VERSION).tar
+ZIP := $(OUT)/routeros2ray-arm64-$(VERSION).zip
 GO_FLAGS := -buildvcs=false -trimpath -ldflags="-s -w -X routeros2ray/internal/webui.version=$(VERSION)"
 SOURCES := $(wildcard cmd/routeros2ray/*.go internal/studio/*.go internal/studio/*.crt internal/webui/*) go.mod VERSION
 DIAGRAMS := $(patsubst %.dot,%.png,$(wildcard docs/diagrams/*.dot))
@@ -64,6 +65,6 @@ help:
 	@echo 'make diagrams  Render the documentation diagrams with Graphviz'
 	@echo 'make           Build all files and run tests'
 	@echo 'make test      Go and browser tests without external downloads'
-	@echo 'make offline   Standalone editor in dist/index-VERSION.html'
+	@echo 'make offline   Standalone editor in dist/VERSION/index-VERSION.html'
 	@echo 'make package   ARM64 container and WinBox release ZIP'
 	@echo 'make clean     Remove dist/ and keep cached downloads'

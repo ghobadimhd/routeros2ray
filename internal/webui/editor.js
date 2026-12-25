@@ -4,11 +4,16 @@ const policyBy=id=>cfg.policies.find(p=>p.id===id);
 const profileOptions=()=>[['','Choose a profile'],...cfg.profiles.map(p=>[p.id,p.name])];
 const providerLabel=p=>p?.providers.map(providerName).join(' + ')||'Choose providers';
 const protocolLabel=value=>({socks:'SOCKS5',mixed:'SOCKS5 + HTTP',http:'HTTP'}[value]||value);
+function policyNote(listener){
+ const name=policyBy(listener.policy)?.name;
+ return !name?', Choose a policy':name===listener.name?'':', policy '+name;
+}
 function showTab(name){
  tab=name;
  if(tab==='router')renderGuide();
  document.querySelectorAll('[data-page]').forEach(el=>el.hidden=el.dataset.page!==tab);
  document.querySelectorAll('[data-tab]').forEach(el=>el.setAttribute('aria-current',el.dataset.tab===tab?'page':'false'));
+ document.querySelector('[data-page="'+tab+'"] .bar')?.append($('saveBar'));
  renderTopology();
 }
 document.querySelector('nav').onclick=e=>{const b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;render()}};
@@ -25,9 +30,9 @@ function render(){
  $('add').disabled=cfg.listeners.length>=16;
  selected=Math.max(0,Math.min(selected,Math.max(cfg.listeners.length-1,0)));
  if(listenerEdit>=cfg.listeners.length)closeListenerEditor();
- $('listenerList').innerHTML=cfg.listeners.map((item,i)=>'<div class="item'+(listenerEdit===i&&$('listenerDialog').open||explained&&explained.index===i?' selected':'')+'"><div><b>'+esc(item.name)+'</b><small>:'+esc(item.port)+' · '+esc(protocolLabel(item.protocol))+' · '+esc(policyBy(item.policy)?.name||'Choose a policy')+'</small></div><input data-destination="'+i+'" type="text" aria-label="Destination for '+esc(item.name)+'" placeholder="Domain or IPv4" value="'+esc(explainHosts[i]||'')+'"><button data-explain-listener="'+i+'" type="button">Explain route</button><button data-edit-listener="'+i+'">Edit</button><button data-remove-listener="'+i+'">Remove</button></div>').join('')||'<p class="empty">Add a provider, a profile and a policy, then add a listener.</p>';
+ $('listenerList').innerHTML=cfg.listeners.map((item,i)=>'<div class="item'+(listenerEdit===i&&$('listenerDialog').open||explained&&explained.index===i?' selected':'')+'"><div><b>'+esc(item.name)+'</b><small>Port '+esc(item.port)+', '+esc(protocolLabel(item.protocol))+esc(policyNote(item))+'</small></div><input data-destination="'+i+'" type="text" aria-label="Destination for '+esc(item.name)+'" placeholder="Domain or IPv4" value="'+esc(explainHosts[i]||'')+'"><button data-explain-listener="'+i+'" type="button">Explain route</button><button data-edit-listener="'+i+'">Edit</button><button data-remove-listener="'+i+'">Remove</button></div>').join('')||'<p class="empty">Add a provider, a profile and a policy, then add a listener.</p>';
  if(listenerEdit>=0)fillListenerEditor();
- $('profiles').innerHTML=cfg.profiles.map((p,i)=>'<div class="item'+(edit===i&&!$('profileEditor').hidden?' selected':'')+'"><div><b>'+esc(p.name)+'</b><small>'+esc(p.proto.toUpperCase()+' · '+p.address+':'+p.port+' · '+p.transport)+'</small><small>'+esc(providerLabel(p))+'</small></div><button data-test="'+esc(p.id)+'" '+(!hosted?'disabled':'')+'>Test route</button><button data-edit="'+i+'">Edit</button><button data-delete="'+i+'">Remove</button></div>').join('')||'<p class="empty">Import a share link or add a server profile.</p>';
+ $('profiles').innerHTML=cfg.profiles.map((p,i)=>'<div class="item'+(edit===i&&!$('profileEditor').hidden?' selected':'')+'"><div><b>'+esc(p.name)+'</b><small>'+esc(p.proto.toUpperCase()+' · '+p.address+':'+p.port+' · '+p.transport)+'</small><small>'+esc(providerLabel(p))+'</small></div><button data-test="'+esc(p.id)+'" '+(!hosted?'disabled':'')+'>Test route</button><button data-speed-profile="'+esc(p.id)+'" '+(!hosted?'disabled':'')+'>Speed test</button><button data-edit="'+i+'">Edit</button><button data-delete="'+i+'">Remove</button></div>').join('')||'<p class="empty">Import a share link or add a server profile.</p>';
  if(edit>=cfg.profiles.length)closeProfileEditor();
  $('policies').innerHTML=cfg.policies.map((p,i)=>'<details class="policyCard" data-policy-id="'+esc(p.id)+'" open><summary>'+esc(p.name)+' · '+cfg.listeners.filter(l=>l.policy===p.id).length+(cfg.listeners.filter(l=>l.policy===p.id).length===1?' listener':' listeners')+'</summary><div class="fields"><label class="field">Policy name<input type="text" data-key="name" value="'+esc(p.name)+'" maxlength="80"></label><label class="field">Default profile<select data-key="profile">'+options(profileOptions(),p.profile)+'</select></label></div>'+routeEditor(p)+'<button data-remove-policy="'+i+'">Remove policy</button></details>').join('')||'<p class="empty">Create a policy to share a default profile and rules across listeners.</p>';
  for(const f of flags)$(f).checked=!!cfg[f];
@@ -106,6 +111,52 @@ $('closeListener').onclick=()=>{closeListenerEditor();render()};
 $('listenerDialog').onclose=()=>{listenerEdit=-1};
 $('copyEndpoint').onclick=()=>{if(listenerEdit>=0)copyText(router().lanAddress+':'+cfg.listeners[listenerEdit].port)};
 $('removeListener').onclick=()=>{if(listenerEdit<0)return;dropExplainHost(listenerEdit);cfg.listeners.splice(listenerEdit,1);$('trace').value='';closeListenerEditor();render()};
+function reveal(el){
+ el?.scrollIntoView?.({behavior:'smooth',block:'nearest'});
+}
+function openDiagramItem(key){
+ explained=null;
+ if(!key.startsWith('l'))closeListenerEditor();
+ if(!key.startsWith('f'))closeProfileEditor();
+ if(!key.startsWith('p')){$('providerEditor').hidden=true;pathEdit=null}
+ if(key.startsWith('l')){
+  const trace=$('trace').value;
+  tab='listeners';
+  openListenerEditor(+key.slice(1));
+  $('trace').value=trace;
+  renderTopology();
+  reveal($('listenerList').children?.[+key.slice(1)]);
+  return;
+ }
+ if(key.startsWith('y')){
+  tab='policies';
+  render();
+  reveal(document.querySelector('[data-policy-id="'+key.slice(1)+'"]'));
+  return;
+ }
+ if(key.startsWith('f')){
+  const index=cfg.profiles.findIndex(p=>p.id===key.slice(1));
+  if(index<0)return;
+  tab='profiles';
+  manual(index);
+  reveal($('profileEditor'));
+  return;
+ }
+ if(key.startsWith('p')){
+  const provider=paths().find(p=>p.id===key.slice(1));
+  if(!provider)return;
+  tab='providers';
+  pathDialog(provider);
+  render();
+  reveal($('providerEditor'));
+  return;
+ }
+ if(key==='direct'||key==='policies'||key==='profiles'){
+  tab=key==='direct'?'settings':key;
+  render();
+  reveal(document.querySelector('[data-page="'+tab+'"]'));
+ }
+}
 $('listenerPolicyJump').onclick=()=>{
  const p=policyBy(cfg.listeners[listenerEdit]?.policy);
  closeListenerEditor();tab='policies';render();

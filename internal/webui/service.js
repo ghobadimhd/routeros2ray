@@ -1,4 +1,4 @@
-let baseline=empty(),busyTest=false,measurements=[],testedAt=0,testedProfile='',explained=null;
+let baseline=empty(),busyTest=false,measurements=[],testedAt=0,testedProfile='',explained=null,directSpeeds={},profileSpeeds={};
 baseline.router=fillRouter(baseline.router);
 let statusRequest=0;
 function validBindings(p,providers=paths()){
@@ -130,7 +130,29 @@ $('rollback').onclick=async()=>{
 };
 $('closeTest').onclick=()=>$('results').close();
 function clearTests(){
- measurements=[];testedProfile='';displayHealth();
+ measurements=[];testedProfile='';directSpeeds={};profileSpeeds={};displayHealth();
+}
+function routeLabel(id){
+ const profile=profileBy(testedProfile);
+ const row=measurements.find(x=>x.provider===id);
+ if(!profile||!row)return 'Not tested';
+ return profile.name+' · '+latency(id);
+}
+function speedShort(row){
+ if(row.stage!=='OK')return row.stage;
+ return row.mbps.toFixed(1)+' Mbit/s';
+}
+function directSpeedLabel(id){
+ const row=directSpeeds[id];
+ return row?speedShort(row):'Not tested';
+}
+function profileSpeedLabels(id){
+ const lines=[];
+ for(const profile of cfg.profiles){
+  const row=(profileSpeeds[profile.id]||[]).find(x=>x.provider===id);
+  if(row)lines.push(profile.name+' · '+speedShort(row));
+ }
+ return lines.length?lines:['Not tested'];
 }
 function useWorkingProvider(id){
  const p=profileBy(testedProfile);
@@ -149,6 +171,7 @@ async function testPaths(id){
  const p=profileBy(id);
  if(!p||!validBindings(p))return note('Select providers for this profile.',true);
  busyTest=true;
+ $('resultsTitle').textContent='Path tests';
  $('testRows').textContent='Testing '+p.name+' through '+providerLabel(p)+'…';
  $('results').showModal();
  try{
@@ -157,12 +180,48 @@ async function testPaths(id){
   const results=await result.json();
   if(p!==profileBy(id))return;
   measurements=results;testedAt=Date.now();testedProfile=id;
-  $('testRows').innerHTML='<p>'+esc(p.name)+' · HTTPS test</p>'+measurements.map(r=>'<p>'+esc(providerName(r.provider))+' · '+esc(latency(r.provider))+' · '+new Date(r.time).toLocaleTimeString()+(p.providers.length>1&&r.stage==='OK'?' <button data-use="'+esc(r.provider)+'">Use only this provider</button>':'')+'</p>').join('');
+  $('testRows').innerHTML='<p>Profile '+esc(p.name)+' · HTTPS test</p>'+measurements.map(r=>'<p>'+esc(p.name)+' · '+esc(providerName(r.provider))+' · '+esc(latency(r.provider))+' · '+new Date(r.time).toLocaleTimeString()+(p.providers.length>1&&r.stage==='OK'?' <button data-use="'+esc(r.provider)+'">Use only this provider</button>':'')+'</p>').join('');
   displayHealth();renderTopology();
  }catch(e){$('testRows').textContent=e.message}
  finally{busyTest=false}
 }
-document.addEventListener('click',e=>{if(e.target.dataset.test)testPaths(e.target.dataset.test)});
+function speedText(r){
+ if(r.stage!=='OK')return r.stage;
+ return r.mbps.toFixed(1)+' Mbit/s · '+(r.bytes/1048576).toFixed(1)+' MiB in '+(r.ms/1000).toFixed(1)+' s';
+}
+async function runSpeed(title,body,label){
+ if(!hosted||busyTest)return;
+ busyTest=true;
+ $('resultsTitle').textContent='Speed test';
+ $('testRows').textContent=label;
+ $('results').showModal();
+ try{
+  const result=await fetch('/speed',{method:'POST',headers:{'Content-Type':'application/json','X-DLX':'1'},body:JSON.stringify({revision,settings:cfg,...body})});
+  if(!result.ok)throw Error(await result.text());
+  const data=await result.json();
+  const rows=Array.isArray(data)?data:[data];
+  if(body.profile)profileSpeeds[body.profile]=rows;
+  else if(body.provider)directSpeeds[body.provider]=rows[0];
+  renderTopology();
+  $('testRows').innerHTML='<p>'+esc(title)+' · download from speed.cloudflare.com. This test does not change routing.</p>'+rows.map(r=>'<p>'+esc(r.provider?providerName(r.provider):title)+' · '+esc(speedText(r))+'</p>').join('');
+ }catch(e){$('testRows').textContent=e.message}
+ finally{busyTest=false}
+}
+function speedProfile(id){
+ const p=profileBy(id);
+ if(!p||!validBindings(p))return note('Select providers for this profile.',true);
+ runSpeed(p.name,{profile:id},'Measuring download speed through '+p.name+'…');
+}
+function speedProvider(id){
+ const p=paths().find(x=>x.id===id);
+ if(!p)return note('Choose a provider.',true);
+ runSpeed(p.name+' · raw speed',{provider:id},'Measuring raw download speed on '+p.name+'…');
+}
+document.addEventListener('click',e=>{
+ if(e.target.dataset.test)testPaths(e.target.dataset.test);
+ if(e.target.dataset.speedProfile)speedProfile(e.target.dataset.speedProfile);
+ if(e.target.dataset.speedProvider)speedProvider(e.target.dataset.speedProvider);
+});
 function destinationField(index){
  return document.querySelector('#listenerList [data-destination="'+index+'"]');
 }
