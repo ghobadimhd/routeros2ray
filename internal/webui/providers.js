@@ -39,6 +39,9 @@ function choices(){
 function providerName(id){
  return id==='all'?'All providers':paths().find(p=>p.id===id)?.name||'Choose a provider';
 }
+function directProvider(){
+ return paths().find(p=>p.id===cfg.directProvider)||paths()[0];
+}
 function isIP(s){
  if(typeof s!=='string')return false;
  const a=s.split('.');
@@ -235,7 +238,8 @@ function openRemoval(p){
  $('removeDetails').textContent=affected.length?(remaining.length?'Reassign ':'Provider selection will be cleared for ')+affected.map(p=>p.name).join(', ')+'.':'Profiles using this link will keep their other providers.';
  $('replacementField').hidden=!affected.length||!remaining.length;
  $('replacement').innerHTML=options(remaining.map(x=>[x.id,x.name+' · '+x.interface]),remaining[0]?.id);
- $('removeImpact').textContent=remaining.length?'Available providers: '+remaining.map(x=>x.name).join(' + ')+'. Direct traffic will use '+remaining[0].name+'.':'Add another provider before applying a setup.';
+ const directLeft=remaining.find(x=>x.id===cfg.directProvider)||remaining[0];
+ $('removeImpact').textContent=remaining.length?'Available providers: '+remaining.map(x=>x.name).join(' + ')+'. Direct traffic will use '+directLeft.name+'.':'Add another provider before applying a setup.';
  $('removeText').textContent='';
  $('removeCmd').open=false;
  $('removeDialog').showModal();
@@ -252,6 +256,7 @@ function removeProvider(id,replacement){
  if(remaining.length&&affected.length&&!remaining.some(p=>p.id===replacement))return false;
  for(const p of cfg.profiles){p.providers=p.providers.filter(x=>x!==id);if(!p.providers.length&&remaining.length)p.providers=[replacement]}
  cfg.providers=remaining;
+ if(cfg.directProvider===id)cfg.directProvider=remaining[0]?.id||'';
  clearTests();
  rememberPaths();$('trace').value='';render();return true;
 }

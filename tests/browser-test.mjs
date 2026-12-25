@@ -121,6 +121,15 @@ assert.ok($('mapNodes').innerHTML.includes('data-open="f'+profile+'"'))
 assert.ok($('mapNodes').innerHTML.includes('data-open="pwan2"'))
 assert.ok(!$('mapNodes').innerHTML.includes('data-trace'))
 assert.equal(topologyModel(cfg,paths()).rows[0].branches[0].links.map(p=>p.id).join(','),'wan2,wan4')
+cfg.directProvider='wan3'
+assert.equal(directProvider().id,'wan3')
+cfg.policies[0].routes.push({kind:'ip',match:'203.0.113.4',target:'direct'})
+assert.equal(topologyModel(cfg,paths()).rows[0].branches.find(b=>b.direct).links.map(p=>p.id).join(','),'wan3')
+render()
+assert.ok($('directProvider').innerHTML.includes('wan3'))
+assert.ok($('mapNodes').innerHTML.includes('No Xray profile'))
+cfg.directProvider=''
+assert.equal(directProvider().id,'wan2')
 assert.equal(topologyModel(cfg,paths()).rows[1].branches[1].links[0].id,'wan3')
 assert.equal(topologyModel(cfg,paths(),'yshared').visible.length,2)
 explainHosts[0]='example.ir'

@@ -10,7 +10,8 @@ function topologyModel(settings,providers,selection=''){
    if(!branch){branch={profile:p,direct,rules:[]};branches.push(branch)}
    branch.rules.push(i+1);
   }
-  for(const b of branches)b.links=b.direct?providers.slice(0,1):providers.filter(p=>b.profile?.providers.includes(p.id));
+  const direct=providers.find(p=>p.id===settings.directProvider)||providers[0];
+  for(const b of branches)b.links=b.direct?(direct?[direct]:[]):providers.filter(p=>b.profile?.providers.includes(p.id));
   const links=providers.filter(p=>branches.some(b=>b.links.includes(p)));
   return {listener,index,policy,profile,links,branches};
  });
@@ -55,7 +56,7 @@ function drawWires(){
 }
 function mapTarget(branch,hasRules,onPath=false){
  const matches=branch.rules.length?(branch.rules.length===1?'Rule ':'Rules ')+branch.rules.join(', '):'';
- if(branch.direct)return mapNode('direct'+(onPath?' onPath':''),'Direct',[matches,'No Xray profile · first provider'].filter(Boolean).join(' · '),'direct',onPath);
+ if(branch.direct)return mapNode('direct'+(onPath?' onPath':''),'Direct',[matches,'No Xray profile · '+(directProvider()?.name||'choose a provider')].filter(Boolean).join(' · '),'direct',onPath);
  const p=branch.profile;
  if(!p)return mapNode('missing','Choose a profile','No default Xray profile selected','profiles');
  const label=branch.isDefault&&hasRules?'Default: '+p.name:p.name;
@@ -68,7 +69,7 @@ function explainedPath(){
  if(!listener)return null;
  const policy=policyBy(listener.policy);
  const profile=explained.blocked?null:explained.direct?null:profileBy(explained.profile);
- const providers=explained.blocked?[]:explained.direct?paths().slice(0,1):paths().filter(p=>profile?.providers.includes(p.id));
+ const providers=explained.blocked?[]:explained.direct?(directProvider()?[directProvider()]:[]):paths().filter(p=>profile?.providers.includes(p.id));
  return {listener,index:explained.index,policy,profile,direct:!!explained.direct,blocked:!!explained.blocked,providers};
 }
 function policyDetail(policy){

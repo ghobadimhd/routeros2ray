@@ -1,9 +1,20 @@
 # RouterOS2Ray
 
-RouterOS2Ray runs Xray and a small web app in one MikroTik container. You can choose a different VPN server and internet connection for each LAN port.
+![RouterOS2Ray logo](docs/assets/logo.png)
 
-**Start here**
+RouterOS2Ray runs Xray and a small web editor in one MikroTik container. You can send each LAN port through a different VPN profile and internet connection.
 
+![The editor shows listeners, routing policies, profiles, providers and the route topology.](docs/assets/editor-listeners.png)
+
+## Watch the editor
+
+![Walkthrough of the RouterOS2Ray editor tabs](docs/assets/editor-walkthrough.gif)
+
+The clip uses example names and addresses. It does not show a real server or a real password.
+
+## Start here
+
+- [Use the editor](docs/GUIDE.md) — pictures of each tab, and how a listener chooses a path.
 - [Install on MikroTik](docs/SETUP.md) — deploy script, WinBox steps, checks and rollback.
 - [RouterOS commands explained](docs/ROUTEROS.md) — what each rule does, with a traffic diagram.
 - [How the app works](docs/IMPLEMENTATION.md) — how a profile becomes an Xray connection.
@@ -28,10 +39,16 @@ The first build downloads public Xray and routing files. The build checks their 
 5. Check the **Route topology** diagram on any tab. Use **Trace** to filter the diagram. Click a listener, policy, profile, or provider in the diagram to open its settings.
 6. Press **Apply & restart**. Check your connection using the test in the setup guide.
 
-There are no preset providers, profiles, or listeners. Each provider row has commands, edit, and remove controls. Each listener row has a destination box, **Explain route**, **Edit**, and **Remove**. Select multiple providers on a profile to share new VPN connections across those links. Use **Test route** on a profile to check its providers. Use **Speed test** next to it to measure download speed through that profile. Use **Speed test** on a provider, or on the provider in the diagram, to measure raw speed without a profile. The provider card shows the route test with its profile name, the direct speed, and the profile speed. **Explain route** shows the matching path and highlights it in the topology. RouterOS changes are manual.
+There are no preset providers, profiles, or listeners. Each provider row has commands, edit, and remove controls. Each listener row has a destination box, **Explain route**, **Edit**, and **Remove**. Select multiple providers on a profile to share new VPN connections across those links. Use **Test route** on a profile to check its providers. Use **Speed test** next to it to measure download speed through that profile. Use **Speed test** on a provider, or on the provider in the diagram, to measure raw speed without a profile. RouterOS changes are manual.
 
 The offline editor exports and restores a setup file from **Settings**. Keep that file private because it contains your credentials.
 
 Use **Add rule** on a policy to send matching domains or IPv4 ranges to a different profile or directly to the internet. See the [listener routing example](docs/SETUP.md#send-one-listener-to-more-than-one-profile).
 
+Open **Settings** and choose **Direct provider** if Direct traffic should use a provider other than the first one. DNS still follows the first provider unless you set a resolver.
+
 The build does not use personal profiles.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).

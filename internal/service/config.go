@@ -57,6 +57,7 @@ type Settings struct {
 	Ads              bool       `json:"ads"`
 	QUIC             bool       `json:"quic"`
 	Torrent          bool       `json:"torrent"`
+	DirectProvider   string     `json:"directProvider,omitempty"`
 	Router           Router     `json:"router,omitempty"`
 }
 
@@ -249,7 +250,11 @@ func buildConfig(s Settings, listen string) (M, error) {
 		policies[policy.ID] = policy
 	}
 	primary := ids[0]
-	out := []M{{"tag": "block", "protocol": "blackhole"}, {"tag": "direct", "protocol": "freedom", "sendThrough": source(s.Providers[0]), "streamSettings": M{"sockopt": M{"domainStrategy": "UseIPv4"}}}}
+	direct, err := s.directProvider()
+	if err != nil {
+		return nil, err
+	}
+	out := []M{{"tag": "block", "protocol": "blackhole"}, {"tag": "direct", "protocol": "freedom", "sendThrough": source(direct), "streamSettings": M{"sockopt": M{"domainStrategy": "UseIPv4"}}}}
 	dns := M{"queryStrategy": "UseIPv4"}
 	resolvers, rules := []M{}, []M{}
 	for i, p := range s.Providers {

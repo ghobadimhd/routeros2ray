@@ -4,12 +4,13 @@ package webui
 import (
 	"bytes"
 	"embed"
+	"encoding/base64"
 	"os"
 	"path/filepath"
 	"strings"
 )
 
-//go:embed page.html style.css *.js
+//go:embed page.html style.css *.js logo-mark.png
 var assets embed.FS
 
 func asset(name string) []byte {
@@ -45,5 +46,7 @@ func Page() []byte {
 	}
 	page := bytes.Replace(asset("page.html"), []byte("/* CSS */"), asset("style.css"), 1)
 	page = bytes.Replace(page, []byte(`<span id="appVersion">VERSION</span>`), []byte(`<span id="appVersion">`+appVersion()+`</span>`), 1)
+	logo := []byte("data:image/png;base64," + base64.StdEncoding.EncodeToString(asset("logo-mark.png")))
+	page = bytes.ReplaceAll(page, []byte("LOGO_MARK"), logo)
 	return bytes.Replace(page, []byte("/* JS */"), js.Bytes(), 1)
 }

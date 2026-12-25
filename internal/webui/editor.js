@@ -36,6 +36,11 @@ function render(){
  if(edit>=cfg.profiles.length)closeProfileEditor();
  $('policies').innerHTML=cfg.policies.map((p,i)=>'<details class="policyCard" data-policy-id="'+esc(p.id)+'" open><summary>'+esc(p.name)+' · '+cfg.listeners.filter(l=>l.policy===p.id).length+(cfg.listeners.filter(l=>l.policy===p.id).length===1?' listener':' listeners')+'</summary><div class="fields"><label class="field">Policy name<input type="text" data-key="name" value="'+esc(p.name)+'" maxlength="80"></label><label class="field">Default profile<select data-key="profile">'+options(profileOptions(),p.profile)+'</select></label></div>'+routeEditor(p)+'<button data-remove-policy="'+i+'">Remove policy</button></details>').join('')||'<p class="empty">Create a policy to share a default profile and rules across listeners.</p>';
  for(const f of flags)$(f).checked=!!cfg[f];
+ if($('directProvider')){
+  const selected=directProvider()?.id||'';
+  $('directProvider').innerHTML=options(paths().map(p=>[p.id,p.name+' · '+p.interface]),selected)||'<option value="">Add a provider first</option>';
+  $('directProvider').disabled=!paths().length;
+ }
  cfg.router=fillRouter(cfg.router);
  fillRouterForm();
  renderGuide();
@@ -200,6 +205,7 @@ $('policies').onclick=e=>{
  render();
 };
 for(const f of flags)$(f).onchange=()=>{cfg[f]=$(f).checked;updateDirty()};
+$('directProvider').onchange=()=>{cfg.directProvider=$('directProvider').value;explained=null;$('explanation').textContent='';updateDirty();render()};
 function dialog(){
  $('title').textContent='Import profiles';
  $('note').textContent='Paste v2rayN share links, a base64 list, or Xray JSON. Supported LAN listeners use ports 2080–2095.';

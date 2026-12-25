@@ -4,6 +4,8 @@ The app has two parts. The browser shows the settings. A Go service in the route
 
 ![The admin computer uses the web UI for Xray and WinBox for RouterOS. The app reads and writes settings on USB.](diagrams/control.png)
 
+![The topology shows listeners, then policies, then profiles, then providers.](assets/editor-listeners.png)
+
 ## Two different jobs
 
 **WinBox or the deploy script** changes RouterOS. They create the network, routes, firewall rules and container. The app shows the commands for the deployed parameters. You can still run those commands yourself. See [RouterOS commands explained](ROUTEROS.md).
@@ -16,9 +18,9 @@ When you open the offline HTML file, the browser can edit a setup. Use **Setting
 
 A profile describes the remote VPN or proxy server. It includes a host, a port, a protocol, and any login details. The app supports VMess, VLESS, Trojan, Shadowsocks, SOCKS5, HTTP and Hysteria2. It reads supported links and Xray JSON. The public [v2rayN format handler](https://github.com/2dust/v2rayN/blob/master/v2rayN/ServiceLib/Handler/Fmt/FmtHandler.cs) is a reference for the link formats.
 
-A **listener** is a local port. For example, your phone can use SOCKS5 at `192.168.88.1:2080`. The listener selects a reusable policy. Each policy chooses a default profile and ordered exceptions. Each profile selects its own providers. A second listener on port 2081 can use a different provider.
+A **listener** is a local port. For example, your phone can use SOCKS5 at `192.168.88.1:2080`. The listener selects a reusable policy. Each policy chooses a default profile and ordered exceptions. Each profile selects its own providers. A second listener on port 2081 can use a different policy.
 
-A **provider** is a path to the internet. A profile can use one provider or balance connections across any selected group. The first provider in the list carries direct traffic. By default, Xray uses the first two providers for DNS when two are available. An extra provider can carry DNS if you set its resolver IP. You can choose a different source address for each path. Older settings use the address linked to the provider ID until you edit it. The ID still identifies the routing table and the profile selection. RouterOS uses that address to choose a route.
+A **provider** is a path to the internet. A profile can use one provider or balance connections across any selected group. Direct traffic uses the provider chosen in **Settings → Direct provider**. If that field is empty, Direct uses the first provider. By default, Xray uses the first two providers for DNS when two are available. An extra provider can carry DNS if you set its resolver IP. You can choose a different source address for each path. Older settings use the address linked to the provider ID until you edit it. The ID still identifies the routing table and the profile selection. RouterOS uses that address to choose a route.
 
 ## What happens when you press Apply & restart?
 

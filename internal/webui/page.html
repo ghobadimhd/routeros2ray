@@ -1,5 +1,5 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RouterOS2Ray · Proxy routing</title><style>/* CSS */</style></head><body>
-<header><div class="wrap headerBar"><div class="brand">RouterOS2Ray</div><span id="appVersion">VERSION</span><nav aria-label="Workspace"><button data-tab="listeners" aria-current="page">Listeners</button><button data-tab="policies">Routing policies</button><button data-tab="profiles">Profiles</button><button data-tab="providers">Providers</button><button data-tab="router">RouterOS</button><button data-tab="settings">Settings</button></nav><div class="spacer"></div><span id="state" class="tag">Offline editor</span><span id="health"></span></div></header>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RouterOS2Ray · Proxy routing</title><link rel="icon" href="LOGO_MARK" type="image/png"><style>/* CSS */</style></head><body>
+<header><div class="wrap headerBar"><div class="brand"><img class="brandMark" src="LOGO_MARK" alt="">RouterOS2Ray</div><span id="appVersion">VERSION</span><nav aria-label="Workspace"><button data-tab="listeners" aria-current="page">Listeners</button><button data-tab="policies">Routing policies</button><button data-tab="profiles">Profiles</button><button data-tab="providers">Providers</button><button data-tab="router">RouterOS</button><button data-tab="settings">Settings</button></nav><div class="spacer"></div><span id="state" class="tag">Offline editor</span><span id="health"></span></div></header>
 <main class="wrap">
 <div class="msg" id="msg" role="status"></div>
 <div class="actions" id="saveBar"><span id="dirty"></span><button id="discard">Discard</button><button id="apply" class="primary">Apply &amp; restart</button></div>
@@ -59,6 +59,7 @@
 <label class="switch">Block advertising domains<input type="checkbox" id="ads"></label>
 <label class="switch">Block QUIC (UDP 443)<input type="checkbox" id="quic"></label>
 <label class="switch">BitTorrent direct<input type="checkbox" id="torrent"></label>
+<label class="field settingsHead">Direct provider<select id="directProvider"></select><span class="hint">Direct traffic skips the proxy and uses this provider. DNS still follows the first provider unless you set a resolver.</span></label>
 <h2 class="settingsHead">Deployed router parameters</h2>
 <p class="sub">These values must match the router. The RouterOS tab uses them to build install, run and rule commands. Changing them does not change the router by itself.</p>
 <div class="fields" id="routerFields">

@@ -30,6 +30,21 @@ func (p Provider) sourceIP(r Router) string {
 	return r.defaultSource(p.ID)
 }
 
+func (s Settings) directProvider() (Provider, error) {
+	if len(s.Providers) == 0 {
+		return Provider{}, fmt.Errorf("Add at least one provider")
+	}
+	if s.DirectProvider == "" {
+		return s.Providers[0], nil
+	}
+	for _, p := range s.Providers {
+		if p.ID == s.DirectProvider {
+			return p, nil
+		}
+	}
+	return Provider{}, fmt.Errorf("Choose a provider for Direct traffic")
+}
+
 func (s Settings) providerIDs() ([]string, error) {
 	r := s.router()
 	if err := r.valid(); err != nil {

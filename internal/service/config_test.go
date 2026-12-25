@@ -150,6 +150,25 @@ func TestCustomProviderSource(t *testing.T) {
 			t.Errorf("%s uses %s, want %s", tag, sources[tag], want)
 		}
 	}
+	a.DirectProvider = "wan3"
+	b, err = compileOld(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(b, &cfg); err != nil {
+		t.Fatal(err)
+	}
+	sources = map[string]string{}
+	for _, o := range cfg.Outbounds {
+		sources[o.Tag] = o.SendThrough
+	}
+	if sources["direct"] != "172.31.208.2" {
+		t.Fatalf("Direct uses %s, want the selected provider source", sources["direct"])
+	}
+	a.DirectProvider = "missing"
+	if _, err := compileOld(a); err == nil {
+		t.Fatal("Accepted a missing Direct provider")
+	}
 	if cfg.Inbounds[0].Listen != "172.31.208.2" {
 		t.Fatal("Changing source moved listener")
 	}

@@ -2,7 +2,11 @@
 
 ![A SOCKS request reaches Xray and leaves through one of the configured providers.](diagrams/traffic.png)
 
-The diagram shows two example providers. In the app, you add your own providers. You can use the usable addresses on the deployed container subnet, except the gateway. The examples below use `bridge` as the LAN interface, `192.168.88.0/24` as the LAN, `172.31.208.0/29` as the container subnet, and RouterOS v7 with containers enabled. If you deploy a different bridge or subnet, use the commands from the **RouterOS** tab. Those commands follow the parameters in Settings.
+The diagram shows two example providers, Fiber and LTE. In the app, you add your own providers. You can use the usable addresses on the deployed container subnet, except the gateway. The examples below use `bridge` as the LAN interface, `192.168.88.0/24` as the LAN, `172.31.208.0/29` as the container subnet, and RouterOS v7 with containers enabled. If you deploy a different bridge or subnet, use the commands from the **RouterOS** tab. Those commands follow the parameters in Settings.
+
+![The RouterOS tab builds install, run and rule commands from Settings.](assets/editor-routeros.png)
+
+The app shows the commands. You run them in WinBox. The app does not log in to the router.
 
 | Command or setting | What it does |
 | --- | --- |
@@ -28,4 +32,4 @@ Open **Providers → Router commands**. Use the commands from the app, which fil
 
 The generated setup block checks for the expected shared rules and uses the existing rule comments to update a provider. It does not change the main default route. Run the steps from a wired WinBox session in Safe Mode. Apply and test the app configuration separately.
 
-When you choose multiple providers on a profile, Xray takes turns using those providers for new VPN connections. This works without an external health check. If a link fails, connections assigned to it can fail too. Parallel connections can use different providers. A single TCP stream does not combine their speeds. The first configured provider handles Direct traffic. Xray chooses its DNS servers from the app settings. RouterOS only routes the DNS packets by their container source address. See [Change Xray DNS](SETUP.md#change-xray-dns).
+When you choose multiple providers on a profile, Xray takes turns using those providers for new VPN connections. This works without an external health check. If a link fails, connections assigned to it can fail too. Parallel connections can use different providers. A single TCP stream does not combine their speeds. Direct traffic uses the provider selected in Settings. If none is selected, Direct uses the first configured provider. Xray chooses its DNS servers from the app settings. RouterOS only routes the DNS packets by their container source address. See [Change Xray DNS](SETUP.md#change-xray-dns).

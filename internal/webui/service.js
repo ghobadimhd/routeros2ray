@@ -7,6 +7,7 @@ function validBindings(p,providers=paths()){
 function valid(){
  if(!validRouter())return note('Check the deployed router parameters in Settings.',true);
  if(!paths().length||!validPaths(paths()))return note('Check provider addresses and interfaces.',true);
+ if(cfg.directProvider&&!paths().some(p=>p.id===cfg.directProvider))return note('Choose a provider for Direct traffic.',true);
  if(!cfg.profiles.length||cfg.profiles.some(p=>!validBindings(p)||!p.name||!p.address||!p.port||!hosted&&!p.secret&&!['socks','http'].includes(p.proto)))return note('Complete each profile and choose its providers.',true);
  if(!cfg.policies.length||cfg.policies.some(p=>!p.name.trim()||!profileBy(p.profile)||!validListenerRoutes(p,cfg.profiles)))return note('Check each policy, its default profile and rules.',true);
  const ports=new Set();
@@ -89,6 +90,9 @@ function describeChanges(){
   for(const old of before)if(!after.some(x=>id(x)===id(old)))lines.push('Removed '+(key==='policies'?'policy':key.slice(0,-1))+' '+old.name+(key==='providers'?' · Review RouterOS cleanup':''));
  }
  for(const key of flags)if(cfg[key]!==baseline[key])lines.push(({iran:'Iranian destinations direct',ads:'Block ads',quic:'Block QUIC',torrent:'BitTorrent direct'})[key]+' '+(cfg[key]?'enabled':'disabled'));
+ const beforeDirect=baseline.providers.find(p=>p.id===baseline.directProvider)||baseline.providers[0];
+ const afterDirect=directProvider();
+ if((beforeDirect?.id||'')!==(afterDirect?.id||''))lines.push('Direct provider '+(beforeDirect?.name||'none')+' → '+(afterDirect?.name||'none'));
  if(JSON.stringify(fillRouter(cfg.router))!==JSON.stringify(fillRouter(baseline.router)))lines.push('Changed deployed router parameters. Review the RouterOS commands before applying.');
  return lines;
 }
@@ -254,7 +258,7 @@ async function explainRoute(index=selected){
    const result=await res.json();
    if(destinationValue(index).trim().toLowerCase()!==host)return;
    const target=profileBy(result.profile);
-   const path=result.blocked?'Blocked':result.direct?'Direct → '+paths()[0]?.name:target?.name+' → '+providerLabel(target);
+   const path=result.blocked?'Blocked':result.direct?'Direct → '+directProvider()?.name:target?.name+' → '+providerLabel(target);
    showExplained(index,result,result.rule+' → '+path);
   }catch(e){if(destinationValue(index).trim().toLowerCase()===host)display(e.message)}
   return;
@@ -268,7 +272,7 @@ async function explainRoute(index=selected){
  const rule=p.routes?.[routeIndex];
  const target=rule?routeProfile(rule.target):profileBy(p.profile);
  const direct=rule?.target==='direct'||!rule&&(host==='8.8.8.8'||/^(10\.|192\.168\.|127\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)||cfg.iran&&host.endsWith('.ir'));
- if(direct)return showExplained(index,{direct:true},(rule?'Rule '+(routeIndex+1):'Shared Direct rule')+' → Direct → '+paths()[0]?.name);
+ if(direct)return showExplained(index,{direct:true},(rule?'Rule '+(routeIndex+1):'Shared Direct rule')+' → Direct → '+directProvider()?.name);
  showExplained(index,{profile:target?.id||p.profile},(rule?'Rule '+(routeIndex+1):'Default profile')+' → '+(target?.name||'Choose profile')+' → '+providerLabel(target)+(rule?'':' · DNS and geo rules may change this route.'));
 }
 function copyText(text){

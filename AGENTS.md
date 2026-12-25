@@ -16,11 +16,11 @@
 - `internal/webui/` is an embedded HTML, CSS and JavaScript editor. `page.go` specifies script load order. The same UI can export an offline setup.
 - `routeros/` contains manual installation and removal scripts. Provider-specific commands are generated in `internal/webui/providers.js`.
 - `tests/browser-test.mjs` checks editor behavior. Go tests are in `internal/service/`.
-- `docs/SETUP.md`, `docs/ROUTEROS.md`, `docs/IMPLEMENTATION.md` and `docs/BUILD.md` describe setup, commands and design.
+- `docs/GUIDE.md`, `docs/SETUP.md`, `docs/ROUTEROS.md`, `docs/IMPLEMENTATION.md` and `docs/BUILD.md` describe the editor, setup, commands and design. Pictures and clips are in `docs/assets/`.
 
 ## Configuration model
 
-The intended path is provider → profile → routing policy → listener. A profile chooses one or more providers. A policy has a default profile and ordered domain/IP exceptions. Multiple listeners can share a policy. Shared Direct and blocking rules also affect routing. The first provider handles Direct traffic and default DNS choices.
+The intended path is provider → profile → routing policy → listener. A profile chooses one or more providers. A policy has a default profile and ordered domain/IP exceptions. Multiple listeners can share a policy. Shared Direct and blocking rules also affect routing. Direct traffic uses the selected Direct provider, or the first provider when none is selected. Default DNS choices still follow the first provider.
 
 Settings version 5 migrates earlier listener-specific provider/profile assignments. When the same old profile was used with different provider choices, migration creates variants. Preserve existing behavior and saved credentials when changing migration or applying a draft. The UI's topology is a preview, while tests run separately from production routing.
 
@@ -36,10 +36,8 @@ For the Xray route-explanation regression test, run `ROUTEROS2RAY_LOOPBACK_TEST=
 
 This is context from the previous session, not a substitute for checking the router.
 
-- MikroTik hAP ax³, RouterOS 7.25.3. The live editor was still 4.0.11. Saved router settings still used container `lte-studio-v2`, bridge `br-dlx`, VETH `veth-dlx`, image `usb1-part1/lte-studio-v2.tar`, root `usb1-part1/studio2-root`, config `usb1-part1/dlx-config` and mount `STUDIO2`. Version 4.0.13 changes the default names to RouterOS2Ray. The router itself was not renamed. Inspect the live names before generating or applying commands.
-- Editor `http://172.31.208.2:8090/`. LAN SOCKS endpoint `192.168.88.1:2080`. Container sources `172.31.208.2/29` and `.3/29` use the private bridge gateway `172.31.208.1`.
-- LTE 9 uses `ether4`, router WAN `192.168.9.2`, gateway `192.168.9.1`, source `172.31.208.2`. LTE 7 uses `ether2`, WAN `192.168.7.2`, gateway `192.168.7.1`, source `172.31.208.3`. The app's interface labels were corrected and SOCKS requests passed on both links.
-- Pishgaman was observed on `ether3`, WAN `192.168.8.2`, gateway `192.168.8.1`. Recheck before use.
-- An earlier inspection found no rules in the `dlx-forward` chain and two matching `DLX replies and direct traffic to LAN` routing rules. A command block to restore the shared chain and remove one duplicate was supplied to the user. There is no confirmation that it was run. Inspect current rules before generating or applying provider commands. The generated commands expect the shared chain and a single LAN rule.
+- MikroTik hAP ax³, RouterOS 7.25.3. The RouterOS2Ray container and its `br-dlx` / `veth-dlx` network were removed so the user can redeploy. The editor at `http://172.31.208.2:8090/` and SOCKS `192.168.88.1:2080` were down after that removal. USB files such as `usb1-part1/dlx-config` and old images were left in place. A backup named `before-routeros2ray-remove.backup` was saved on the router. Inspect the live state before generating or applying commands.
+- Version 4.0.13 default names are container `routeros2ray`, bridge `br-routeros2ray`, VETH `veth-routeros2ray`, image `usb1-part1/routeros2ray.tar`, root `usb1-part1/routeros2ray-root`, config `usb1-part1/routeros2ray-config` and mount `ROUTEROS2RAY`.
+- LTE 9 was observed on `ether4`, router WAN `192.168.9.2`, gateway `192.168.9.1`. LTE 7 was observed on `ether2`, WAN `192.168.7.2`, gateway `192.168.7.1`. Pishgaman was observed on `ether3`, WAN `192.168.8.2`, gateway `192.168.8.1`. Recheck before use.
 - The existing admin computer was `192.168.88.102`. Confirm before using it in firewall commands.
-- Backups and previous container images exist on the router. Verify their presence and suitability before relying on them. RouterOS has intermittently needed a repull after extraction; wait for completion and verify the actual process and proxy.
+- Other backups and previous container images may still exist on the router. Verify their presence and suitability before relying on them. RouterOS has intermittently needed a repull after extraction; wait for completion and verify the actual process and proxy.

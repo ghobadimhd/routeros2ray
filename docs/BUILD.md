@@ -22,11 +22,13 @@ The first build needs internet access. Later builds can use the files in `.cache
 | `make native` | Build `dist/VERSION/routeros2ray-VERSION` for the current computer. |
 | `make arm64` | Build `dist/VERSION/routeros2ray-linux-arm64-VERSION` for the router. |
 | `make image` | Create `dist/VERSION/routeros2ray-VERSION.tar`, the RouterOS image. |
-| `make package` or `make build` | Create `dist/VERSION/routeros2ray-arm64-VERSION.zip` with the image, editor, scripts and guides. |
-
-`VERSION` is the number in the `VERSION` file. Each version is written to its own folder under `dist/`. For example, version 4.0.13 creates `dist/4.0.13/routeros2ray-4.0.13.tar`. A later version does not replace files from an earlier one.
+| `make package` or `make build` | Create `dist/VERSION/routeros2ray-arm64-VERSION.zip` with the image, editor, scripts, license and guides. |
 | `make diagrams` | Build the diagrams from the Graphviz files in `docs/diagrams/`. |
 | `make clean` | Remove `dist/`. Keep the download cache. |
+
+`VERSION` is the number in the `VERSION` file. Each version is written to its own folder under `dist/`. For example, version 4.0.13 creates `dist/4.0.13/routeros2ray-4.0.13.tar`. A later version does not replace files from an earlier one.
+
+The guides use the logo, screenshots and short clips in `docs/assets/`. Those files use example names. They do not contain a real setup.
 
 ## Build inputs
 

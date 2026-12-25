@@ -19,7 +19,7 @@ ZIP := $(OUT)/routeros2ray-arm64-$(VERSION).zip
 GO_FLAGS := -buildvcs=false -trimpath -ldflags="-s -w -X routeros2ray/internal/webui.version=$(VERSION)"
 SOURCES := $(wildcard cmd/routeros2ray/*.go internal/service/*.go internal/service/*.crt internal/webui/*) go.mod VERSION
 DIAGRAMS := $(patsubst %.dot,%.png,$(wildcard docs/diagrams/*.dot))
-DOCS := README.md $(wildcard docs/*.md) $(DIAGRAMS)
+DOCS := README.md LICENSE $(wildcard docs/*.md) $(DIAGRAMS) $(wildcard docs/assets/*)
 SCRIPTS := $(wildcard routeros/*.rsc) scripts/deploy.py
 .PHONY: all diagrams build test integration check offline native arm64 image package clean help
 all: test integration package
