@@ -35,7 +35,7 @@ type pathResult struct {
 // Test one profile at a time in a separate loopback-only core. No production
 // listener, balancer, health status or saved file is modified.
 func (s *studio) testProfile(ctx context.Context, a Settings, id string) ([]pathResult, error) {
-	if _, err := providerIDs(a.Providers); err != nil {
+	if _, err := a.providerIDs(); err != nil {
 		return nil, err
 	}
 	var profile Server
@@ -84,8 +84,8 @@ func (s *studio) testProfile(ctx context.Context, a Settings, id string) ([]path
 		addresses = append(addresses, l.Addr().String())
 		tag := "test-" + p.ID
 		in = append(in, M{"tag": tag, "protocol": "http", "listen": "127.0.0.1", "port": l.Addr().(*net.TCPAddr).Port})
-		src := p.sourceIP()
-		if s.listen != containerIP {
+		src := p.sourceIP(a.router())
+		if s.listen != a.router().EditorIP {
 			src = ""
 		}
 		outbound := profile.outbound(p.ID, src)

@@ -31,7 +31,7 @@ func xrayFailure(err error, output []byte) error {
 	case errors.Is(err, context.DeadlineExceeded):
 		return errors.New("Xray validation timed out after 12 seconds")
 	case errors.Is(err, syscall.ENOENT):
-		return errors.New("Xray executable is missing or its loader is unavailable")
+		return errors.New("Xray executable is missing. Extract the container image again if the layer directory disappeared")
 	case errors.Is(err, syscall.EACCES), errors.Is(err, syscall.EPERM):
 		return errors.New("RouterOS denied execution of Xray")
 	case errors.Is(err, syscall.ENOEXEC):
@@ -67,7 +67,23 @@ func xrayFailure(err error, output []byte) error {
 	}
 	return fmt.Errorf("Xray validation failed with exit code %d", exit.ExitCode())
 }
+func missingXray(path string) error {
+	info, err := os.Stat(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return errors.New("Xray executable is missing. Extract the container image again if the layer directory disappeared")
+		}
+		return errors.New("Xray executable cannot be read")
+	}
+	if info.IsDir() || info.Mode()&0o111 == 0 {
+		return errors.New("Xray executable is not a runnable file")
+	}
+	return nil
+}
 func (s *studio) validateFile(path string) error {
+	if err := missingXray(s.binary); err != nil {
+		return err
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, s.binary, "run", "-test", "-config", path)
@@ -86,6 +102,9 @@ func (s *studio) validateFile(path string) error {
 
 // Test a previously exported candidate, if present, without activating it.
 func (s *studio) checkSavedCandidate() {
+	if err := missingXray(s.binary); err != nil {
+		log.Printf("Xray diagnostic: %s", err)
+	}
 	path := s.path("candidate-check.json")
 	if _, err := os.Stat(path); err != nil {
 		path = s.path(".candidate.json")

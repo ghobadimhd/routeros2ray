@@ -45,7 +45,8 @@ def image(target, app, release, geo):
     })
     meta = digest(config) + ".json"
     layer_path = digest(layer) + "/layer.tar"
-    manifest = [{"Config": meta, "RepoTags": ["routeros2ray:4.0.4"], "Layers": [layer_path]}]
+    version = (Path(__file__).resolve().parent.parent / "VERSION").read_text().strip()
+    manifest = [{"Config": meta, "RepoTags": ["routeros2ray:" + version], "Layers": [layer_path]}]
     with tarfile.open(target, mode="w") as archive:
         add(archive, meta, config)
         add(archive, layer_path, layer)

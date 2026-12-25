@@ -11,18 +11,20 @@ make help
 make
 ```
 
-The first build needs internet access. Later builds can use the files in `.cache/`. If your Go cache is read-only, run `GOCACHE=/tmp/routeros2ray-go make`.
+The first build needs internet access. Later builds can use the files in `.cache/`. If your Go cache is read-only, run `GOCACHE=/tmp/routeros2ray-go make`. The app version is in the `VERSION` file. The editor header and the container image tag use that number.
 
 | Command | Result |
 | --- | --- |
 | `make` or `make all` | Run all tests and build the full release. |
 | `make test` | Run Go unit tests and JavaScript tests. No downloads. |
 | `make integration` | Check example configurations with the real Xray binary. |
-| `make offline` | Create `dist/index.html`. Open it in your browser. |
-| `make native` | Build `dist/routeros2ray` for the current computer. |
-| `make arm64` | Build `dist/routeros2ray-linux-arm64` for the router. |
-| `make image` | Create `dist/lte-studio-v2.tar`, the RouterOS image. |
-| `make package` or `make build` | Create `dist/routeros2ray-arm64.zip` with the image, editor, scripts and guides. |
+| `make offline` | Create `dist/index-VERSION.html`. Open it in your browser. |
+| `make native` | Build `dist/routeros2ray-VERSION` for the current computer. |
+| `make arm64` | Build `dist/routeros2ray-linux-arm64-VERSION` for the router. |
+| `make image` | Create `dist/lte-studio-v2-VERSION.tar`, the RouterOS image. |
+| `make package` or `make build` | Create `dist/routeros2ray-arm64-VERSION.zip` with the image, editor, scripts and guides. |
+
+`VERSION` is the number in the `VERSION` file. For example, version 4.0.8 creates `dist/lte-studio-v2-4.0.8.tar`.
 | `make diagrams` | Build the diagrams from the Graphviz files in `docs/diagrams/`. |
 | `make clean` | Remove `dist/`. Keep the download cache. |
 
@@ -49,6 +51,6 @@ The ARM64 ZIP must match the pinned release. When you supply your own geo files,
 
 ## What goes to the router?
 
-Extract the release ZIP on your computer. Upload the TAR file and the four `.rsc` files as described in [SETUP.md](SETUP.md). The editor and diagrams are also inside the ZIP for local use.
+Extract the release ZIP on your computer. Upload the TAR file. The build name includes the version. On the router, the usual name is still `lte-studio-v2.tar`. You can also use `scripts/deploy.py` as described in [SETUP.md](SETUP.md). The script copies the versioned build file to that router path. The four `.rsc` files remain available for a manual WinBox install. The editor and diagrams are also inside the ZIP for local use.
 
 The native binary and the ARM64 binary are build outputs. You do not need to upload either one separately. The TAR contains the ARM64 app, Xray, its license, and the two data files.

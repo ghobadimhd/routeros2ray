@@ -2,7 +2,10 @@ import {readFileSync} from "node:fs"
 import assert from "node:assert/strict"
 import vm from "node:vm"
 import {webcrypto} from "node:crypto"
-const source=readFileSync(new URL("../dist/index.html",import.meta.url),"utf8").split("<script>")[1].split("</script>")[0]
+const version=readFileSync(new URL("../VERSION",import.meta.url),"utf8").trim()
+const html=readFileSync(new URL("../dist/index-"+version+".html",import.meta.url),"utf8")
+assert.ok(html.includes('<span id="appVersion">'+version+'</span>'))
+const source=html.split("<script>")[1].split("</script>")[0]
 const e=()=>({append(){},querySelectorAll:()=>[],querySelector:()=>e(),classList:{toggle(){}},dataset:{}})
 const elements=new Map()
 const context=vm.createContext({structuredClone,document:{documentElement:{hasAttribute:()=>false},querySelector:()=>e(),querySelectorAll:()=>[],getElementById:id=>{if(!elements.has(id))elements.set(id,e());return elements.get(id)},addEventListener(){}},location:{protocol:"file:"},URL,TextDecoder,crypto:webcrypto,atob,btoa,assert,requestAnimationFrame:()=>{}})
@@ -11,6 +14,8 @@ vm.runInContext(`
 assert.equal(cfg.providers.length,0)
 assert.equal(cfg.listeners.length,0)
 assert.equal(cfg.profiles.length,0)
+assert.equal(cfg.router.containerBridge,'br-dlx')
+assert.equal(JSON.stringify(cfg),JSON.stringify(baseline))
 assert.equal(nextSlot(),'wan2')
 assert.ok(!valid())
 $('add').onclick()
@@ -36,6 +41,11 @@ assert.ok(plan.includes('172.31.208.4/32'))
 assert.ok(plan.includes('gateway=192.168.8.1@main'))
 assert.ok(!plan.includes('routing-table=main'))
 assert.ok(!plan.includes('password'))
+const highlighted=highlightPlan(plan)
+assert.ok(highlighted.includes('hl-comment'))
+assert.ok(highlighted.includes('hl-cmd'))
+assert.ok(highlighted.includes('/ip/address/print'))
+assert.equal(highlighted.replace(/<[^>]+>/g,'').replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&quot;','"').replaceAll('&#39;',"'").replaceAll('&amp;','&'),plan)
 assert.ok(routerPlan(p,[p],true).includes('R2R wan4 NAT'))
 const a={name:'First',id:'wan2',wan:'192.168.7.2',gateway:'192.168.7.1',interface:'ether2'}
 const b={name:'Second',id:'wan3',wan:'192.168.9.2',gateway:'192.168.9.1',interface:'ether4'}
@@ -55,12 +65,31 @@ assert.ok(moved.includes('routing-table=dlx-wan4'))
 assert.equal(validPaths(JSON.parse(JSON.stringify(paths()))),true)
 assert.equal(sourceIP({id:'9'}),'172.31.208.2')
 assert.equal(sourceIP({id:'7'}),'172.31.208.3')
+assert.ok(installCommands().includes('usb1-part1/dlx-config'))
+assert.ok(runCommands().includes('name="br-dlx"'))
+assert.ok(runCommands().includes(':delay 2s'))
+assert.ok(runCommands().includes('/container/repull [find where name="lte-studio-v2"]'))
+assert.ok(!runCommands().includes('layer-dir'))
+assert.ok(!('layerDir' in fillRouter({layerDir:'usb1-part1/studio2-layers'})))
+assert.ok(rulesCommands().includes('before-r2r-rules'))
+cfg.router=fillRouter({lanBridge:'lan',lanCIDR:'10.10.10.0/24',lanAddress:'10.10.10.1',adminIP:'10.10.10.20',containerBridge:'br-proxy',veth:'veth-proxy',containerCIDR:'10.20.30.0/29',containerGateway:'10.20.30.1',editorIP:'10.20.30.2',disk:'disk1'})
+assert.ok(runCommands().includes('name="br-proxy"'))
+assert.ok(rulesCommands().includes('dst-address=10.10.10.1'))
+assert.ok(routerPlan({...p,source:'10.20.30.4'},[{...p,source:'10.20.30.4'}]).includes('interface=br-proxy'))
+cfg.router=fillRouter()
+cfg.providers=[a,b,{...p,source:'172.31.208.6',interface:'ether5',name:'Pishgaman'}]
 assert.ok(routerPlan(paths()[2],paths()).includes('out-interface="ether5"'))
 assert.ok(routerPlan(paths()[2],paths()).includes('R2R wan4 source'))
 render()
 assert.ok($('paths').innerHTML.includes('Pishgaman'))
 assert.ok($('paths').innerHTML.includes('ether5 · 172.31.208.6'))
-assert.ok($('listeners').innerHTML.includes('Choose a policy'))
+pathDialog(paths()[2])
+assert.equal($('provider-source').value,'172.31.208.6')
+$('providerEditor').hidden=true;pathEdit=null
+assert.ok($('listenerList').innerHTML.includes('Choose a policy'))
+assert.ok($('listenerList').innerHTML.includes('Explain route'))
+assert.ok($('listenerList').innerHTML.includes('data-destination="0"'))
+assert.ok(!$('listenerList').innerHTML.includes('Test route'))
 const legacy={protocol:'vless',settings:{vnext:[{address:'example.org',port:443,users:[{id}]}]},streamSettings:{security:'tls',network:'tcp'}}
 const current={protocol:'vless',settings:{address:'example.org',port:443,id},streamSettings:{security:'tls',network:'tcp'}}
 assert.equal(fromXray(legacy).secret,id)
@@ -71,13 +100,21 @@ cfg.profiles[1].providers=['wan3']
 cfg.policies=[{name:'Shared',id:'shared',profile,routes:[{kind:'domain',match:'*.ir',target:'profile:'+cfg.profiles[1].id}]}]
 cfg.listeners=[{name:'Home',port:2080,protocol:'socks',policy:'shared'},{name:'Work',port:2081,protocol:'http',policy:'shared'}]
 render()
-assert.ok($('listeners').innerHTML.includes('Shared'))
+assert.ok($('listenerList').innerHTML.includes('Shared'))
+assert.ok($('listenerList').innerHTML.includes('Home'))
+assert.ok($('paths').innerHTML.includes('Router commands'))
 assert.ok($('mapNodes').innerHTML.includes('172.31.208.6'))
+assert.ok($('mapNodes').innerHTML.includes('Routing policies'))
+assert.ok($('mapNodes').innerHTML.includes('Shared'))
+assert.ok($('mapNodes').innerHTML.includes('Test route'))
 assert.equal(topologyModel(cfg,paths()).rows[0].branches[0].links.map(p=>p.id).join(','),'wan2,wan4')
 assert.equal(topologyModel(cfg,paths()).rows[1].branches[1].links[0].id,'wan3')
-$('destination').value='example.ir'
-explainRoute()
+assert.equal(topologyModel(cfg,paths(),'yshared').visible.length,2)
+explainHosts[0]='example.ir'
+explainRoute(0)
 assert.match($('explanation').textContent,/Rule 1.*Second/)
+assert.equal(explained.profile,cfg.profiles[1].id)
+assert.ok($('mapNodes').innerHTML.includes('onPath'))
 assert.equal(removeProvider('wan3','wan2'),true)
 assert.equal(cfg.profiles[1].providers[0],'wan2')
 assert.equal(valid(),true)

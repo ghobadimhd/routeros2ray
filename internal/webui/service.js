@@ -1,9 +1,11 @@
-let baseline=empty(),busyTest=false,measurements=[],testedAt=0,testedProfile='';
+let baseline=empty(),busyTest=false,measurements=[],testedAt=0,testedProfile='',explained=null;
+baseline.router=fillRouter(baseline.router);
 let statusRequest=0;
 function validBindings(p,providers=paths()){
  return Array.isArray(p.providers)&&p.providers.length>0&&new Set(p.providers).size===p.providers.length&&p.providers.every(id=>providers.some(x=>x.id===id));
 }
 function valid(){
+ if(!validRouter())return note('Check the deployed router parameters in Settings.',true);
  if(!paths().length||!validPaths(paths()))return note('Check provider addresses and interfaces.',true);
  if(!cfg.profiles.length||cfg.profiles.some(p=>!validBindings(p)||!p.name||!p.address||!p.port||!hosted&&!p.secret&&!['socks','http'].includes(p.proto)))return note('Complete each profile and choose its providers.',true);
  if(!cfg.policies.length||cfg.policies.some(p=>!p.name.trim()||!profileBy(p.profile)||!validListenerRoutes(p,cfg.profiles)))return note('Check each policy, its default profile and rules.',true);
@@ -46,7 +48,7 @@ async function refresh(){
  statusRequest++;
  const res=await fetch('/state',{cache:'no-store'});if(!res.ok)throw Error('Cannot read the service state.');
  const data=await res.json();revision=data.revision;
- cfg={...data.settings,providers:data.settings.providers||[],profiles:data.settings.profiles||[],policies:data.settings.policies||[],listeners:data.settings.listeners||[]};
+ cfg={...data.settings,providers:data.settings.providers||[],profiles:data.settings.profiles||[],policies:data.settings.policies||[],listeners:data.settings.listeners||[],router:fillRouter(data.settings.router)};
  baseline=structuredClone(cfg);
  savedPaths=JSON.stringify(paths());
  if(!revisionLoaded)recoverPaths();revisionLoaded=true;rememberPaths();
@@ -54,7 +56,7 @@ async function refresh(){
  $('restore').disabled=!data.backup;
  $('restart').disabled=!cfg.listeners.length;
  $('rollback').hidden=!data.backup;
- clearTests();render();
+ clearTests();explained=null;explainHosts={};$('explanation').textContent='';closeProfileEditor();closeListenerEditor();$('providerEditor').hidden=true;pathEdit=null;render();
 }
 async function change(action){
  if(busy||action==='apply'&&!valid())return;
@@ -87,23 +89,45 @@ function describeChanges(){
   for(const old of before)if(!after.some(x=>id(x)===id(old)))lines.push('Removed '+(key==='policies'?'policy':key.slice(0,-1))+' '+old.name+(key==='providers'?' · Review RouterOS cleanup':''));
  }
  for(const key of flags)if(cfg[key]!==baseline[key])lines.push(({iran:'Iranian destinations direct',ads:'Block ads',quic:'Block QUIC',torrent:'BitTorrent direct'})[key]+' '+(cfg[key]?'enabled':'disabled'));
+ if(JSON.stringify(fillRouter(cfg.router))!==JSON.stringify(fillRouter(baseline.router)))lines.push('Changed deployed router parameters. Review the RouterOS commands before applying.');
  return lines;
+}
+function exportSetup(){
+ if(!valid())return;
+ const a=document.createElement('a');a.download='lte-studio.json';a.href=URL.createObjectURL(new Blob([JSON.stringify({studio:settingsVersion,settings:cfg},null,2)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+ note('Setup exported. Keep this private file. Restore it later from Settings, or import it in the router UI and choose Apply & restart.');
 }
 $('apply').onclick=()=>{
  if(!valid())return;
- if(hosted){
-  $('diff').innerHTML=describeChanges().map(line=>'<p>'+esc(line)+'</p>').join('')||'<p>Restart with the current settings.</p>';
-  $('review').showModal();return;
- }
- const a=document.createElement('a');a.download='lte-studio.json';a.href=URL.createObjectURL(new Blob([JSON.stringify({studio:settingsVersion,settings:cfg},null,2)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
- note('Setup exported. Import this private file in the router UI, then choose Apply & restart.');
+ if(!hosted)return exportSetup();
+ $('diff').innerHTML=describeChanges().map(line=>'<p>'+esc(line)+'</p>').join('')||'<p>Restart with the current settings.</p>';
+ $('review').showModal();
+};
+$('exportSetup').onclick=()=>exportSetup();
+$('restoreSetup').onclick=()=>$('setupFile').click();
+$('setupFile').onchange=async()=>{
+ const file=$('setupFile').files[0];
+ $('setupFile').value='';
+ if(!file)return;
+ if(file.size>1048576)return note('Choose a file under 1 MiB.',true);
+ if(!await confirmAction('Restore this setup file?','This replaces the current draft with the file contents. Unsaved changes in this tab will be lost.','Restore setup'))return;
+ try{
+  const result=importData(await file.text());
+  explained=null;explainHosts={};$('explanation').textContent='';closeListenerEditor();render();note(result);
+ }catch{note('Cannot restore that file. Choose a RouterOS2Ray setup export.',true)}
 };
 $('cancelReview').onclick=()=>$('review').close();
 $('commit').onclick=()=>{$('review').close();change('apply')};
-$('discard').onclick=()=>{clearTests();cfg=structuredClone(baseline);rememberPaths();render();note('Draft discarded.')};
-$('restore').onclick=()=>change('restore');
+$('discard').onclick=()=>{clearTests();explained=null;explainHosts={};$('explanation').textContent='';cfg=structuredClone(baseline);rememberPaths();closeProfileEditor();closeListenerEditor();$('providerEditor').hidden=true;pathEdit=null;render();note('Draft discarded.')};
+$('restore').onclick=async()=>{
+ if(!await confirmAction('Restore the previous backup?','This replaces the running setup with the last saved backup.','Restore backup'))return;
+ change('restore');
+};
 $('restart').onclick=()=>change('restart');
-$('rollback').onclick=()=>{$('results').close();change('restore')};
+$('rollback').onclick=async()=>{
+ if(!await confirmAction('Restore the previous setup?','This replaces the running setup with the last saved backup.','Restore previous setup'))return;
+ $('results').close();change('restore');
+};
 $('closeTest').onclick=()=>$('results').close();
 function clearTests(){
  measurements=[];testedProfile='';displayHealth();
@@ -139,54 +163,74 @@ async function testPaths(id){
  finally{busyTest=false}
 }
 document.addEventListener('click',e=>{if(e.target.dataset.test)testPaths(e.target.dataset.test)});
-async function explainRoute(){
- const p=policyBy(cfg.listeners[selected].policy),host=$('destination').value.trim().toLowerCase();
- const display=text=>$('explanation').textContent=text;
+function destinationField(index){
+ return document.querySelector('#listenerList [data-destination="'+index+'"]');
+}
+function destinationValue(index){
+ const field=destinationField(index);
+ if(field&&typeof field.value==='string')return field.value;
+ return explainHosts[index]||'';
+}
+function showExplained(index,result,text){
+ explained={index,profile:result.profile||'',direct:!!result.direct,blocked:!!result.blocked};
+ selected=index;
+ $('explanation').textContent=text;
+ render();
+ $('topology').scrollIntoView?.({behavior:'smooth',block:'nearest'});
+}
+async function explainRoute(index=selected){
+ const p=policyBy(cfg.listeners[index]?.policy),host=destinationValue(index).trim().toLowerCase();
+ explainHosts[index]=destinationValue(index);
+ const display=text=>{explained=null;$('explanation').textContent=text;renderTopology()};
+ if(!cfg.listeners[index])return display('Choose a listener first.');
  if(!p)return display('Choose a policy first.');
  const ip=/^[0-9.]+$/.test(host);
  if(!validRoute({match:host,kind:ip?'ip':'domain',target:'direct'},cfg.profiles)||/[,\s/*]/.test(host))return display('Enter one domain or IPv4 address.');
  if(hosted){
-  const destination=$('destination'),port=cfg.listeners[selected].port;
+  const port=cfg.listeners[index].port;
   display('Checking Xray rules…');
   try{
    const res=await fetch('/explain',{method:'POST',headers:{'Content-Type':'application/json','X-DLX':'1'},body:JSON.stringify({revision,settings:cfg,port,destination:host})});
    if(!res.ok)throw Error(await res.text());
    const result=await res.json();
-   if(destination!==$('destination')||destination.value.trim().toLowerCase()!==host)return;
+   if(destinationValue(index).trim().toLowerCase()!==host)return;
    const target=profileBy(result.profile);
    const path=result.blocked?'Blocked':result.direct?'Direct → '+paths()[0]?.name:target?.name+' → '+providerLabel(target);
-   display(result.rule+' → '+path);
-  }catch(e){if(destination===$('destination'))display(e.message)}
+   showExplained(index,result,result.rule+' → '+path);
+  }catch(e){if(destinationValue(index).trim().toLowerCase()===host)display(e.message)}
   return;
  }
  const number=s=>s.split('.').reduce((n,x)=>n*256+Number(x),0);
- const index=(p.routes||[]).findIndex(r=>r.kind===(ip?'ip':'domain')&&r.match.toLowerCase().split(/[,\s]+/).some(term=>{
+ const routeIndex=(p.routes||[]).findIndex(r=>r.kind===(ip?'ip':'domain')&&r.match.toLowerCase().split(/[,\s]+/).some(term=>{
   if(!ip)return term.startsWith('*.')?host.endsWith(term.slice(1)):host===term;
   const [addr,bits=32]=term.split('/'),size=2**(32-bits);
   return Math.floor(number(host)/size)===Math.floor(number(addr)/size);
  }));
- const rule=p.routes?.[index];
+ const rule=p.routes?.[routeIndex];
  const target=rule?routeProfile(rule.target):profileBy(p.profile);
  const direct=rule?.target==='direct'||!rule&&(host==='8.8.8.8'||/^(10\.|192\.168\.|127\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)||cfg.iran&&host.endsWith('.ir'));
- if(direct)return display((rule?'Rule '+(index+1):'Shared Direct rule')+' → Direct → '+paths()[0]?.name);
- display((rule?'Rule '+(index+1):'Default profile')+' → '+(target?.name||'Choose profile')+' → '+providerLabel(target)+(rule?'':' · DNS and geo rules may change this route.'));
+ if(direct)return showExplained(index,{direct:true},(rule?'Rule '+(routeIndex+1):'Shared Direct rule')+' → Direct → '+paths()[0]?.name);
+ showExplained(index,{profile:target?.id||p.profile},(rule?'Rule '+(routeIndex+1):'Default profile')+' → '+(target?.name||'Choose profile')+' → '+providerLabel(target)+(rule?'':' · DNS and geo rules may change this route.'));
 }
 function copyText(text){
  if(navigator.clipboard?.writeText)return navigator.clipboard.writeText(text).then(()=>note('Copied.')).catch(()=>note('Select and copy the address manually.'));
  const field=document.createElement('textarea');field.value=text;document.body.append(field);field.select();const copied=document.execCommand('copy');field.remove();note(copied?'Copied.':'Select and copy the address manually.');
 }
 function renderGuide(){
- const checks=['/ip/address/print detail where interface=br-dlx','/ip/firewall/filter/print detail where jump-target=dlx-forward','/ip/firewall/filter/print detail where comment="DLX drop other container forwarding"','/interface/veth/print detail where name="veth-dlx"','/routing/rule/print detail where interface=br-dlx','/ip/firewall/filter/print detail where chain=dlx-forward','/ip/firewall/nat/print detail where comment~"Studio2"'];
- $('routerGuide').innerHTML='<p>Back up the router. Use WinBox Safe Mode. Check the bridge, container addresses and firewall first.</p><pre>'+esc(checks.join('\n'))+'</pre><p>Keep 172.31.208.2/29 for the editor and listeners. Check that the DLX firewall jumps precede FastTrack and that the LAN routing rule appears once. If the drop rule is missing or the LAN rule is duplicated, stop before running provider commands. Compare the shared rules with network.rsc and install.rsc. Use the existing table names and rule comments when upgrading an older setup.</p>'+paths().map(p=>'<details><summary>'+esc(p.name)+' · '+sourceIP(p)+' → '+esc(p.gateway)+'</summary><pre>'+esc(routerPlan(p,paths()))+'</pre></details>').join('')+'<h2>LAN clients</h2>'+cfg.listeners.map(l=>{
+ const r=router();
+ const checks=['/ip/address/print detail where interface="'+r.containerBridge+'"','/ip/firewall/filter/print detail where jump-target=dlx-forward','/ip/firewall/filter/print detail where comment="DLX drop other container forwarding"','/interface/veth/print detail where name="'+r.veth+'"','/routing/rule/print detail where interface="'+r.containerBridge+'"','/ip/firewall/filter/print detail where chain=dlx-forward','/ip/firewall/nat/print detail where comment~"Studio2"'];
+ const block=(title,text)=>'<details open><summary>'+esc(title)+'</summary><pre class="cmdBlock" data-raw="'+esc(text)+'">'+highlightPlan(text)+'</pre></details>';
+ $('routerGuide').innerHTML='<p>These commands use the deployed parameters from Settings. Back up the router. Use WinBox Safe Mode. Check the bridge, container addresses and firewall first.</p><pre>'+esc(checks.join('\n'))+'</pre>'+block('Install commands',installCommands())+block('Run commands',runCommands())+block('Configure rules commands',rulesCommands())+'<p>Keep '+esc(r.editorIP)+'/'+esc(prefixLen())+' for the editor and listeners. Check that the DLX firewall jumps precede FastTrack and that the LAN routing rule appears once. Configure rules is the most critical phase. If the drop rule is missing or the LAN rule is duplicated, restore the shared chain before provider commands.</p>'+paths().map(p=>'<details><summary>'+esc(p.name)+' · '+sourceIP(p)+' → '+esc(p.gateway)+'</summary><pre class="cmdBlock">'+highlightPlan(routerPlan(p,paths()))+'</pre></details>').join('')+'<h2>LAN clients</h2>'+cfg.listeners.map(l=>{
   const policy=policyBy(l.policy),profile=profileBy(policy?.profile);
-  const check='/ip/firewall/nat/print detail where chain=dstnat and dst-address=192.168.88.1 and to-addresses=172.31.208.2';
-  return '<p>'+esc(l.name)+' · '+esc(l.protocol)+' · 192.168.88.1:'+esc(l.port)+' → '+esc(policy?.name||'Choose policy')+' → '+esc(profile?.name||'Choose profile')+' → '+esc(providerLabel(profile))+'</p><pre>'+esc(check)+'</pre>';
- }).join('')+'<p>Verify the matching TCP and UDP port forwarding to 172.31.208.2. Test each path before committing Safe Mode.</p>';
+  const check='/ip/firewall/nat/print detail where chain=dstnat and dst-address='+r.lanAddress+' and to-addresses='+r.editorIP;
+  return '<p>'+esc(l.name)+' · '+esc(l.protocol)+' · '+esc(r.lanAddress)+':'+esc(l.port)+' → '+esc(policy?.name||'Choose policy')+' → '+esc(profile?.name||'Choose profile')+' → '+esc(providerLabel(profile))+'</p><pre>'+esc(check)+'</pre>';
+ }).join('')+'<p>Verify the matching TCP and UDP port forwarding to '+esc(r.editorIP)+'. Test each path before committing Safe Mode.</p>';
 }
+bindRouterForm();
 render();
 if(hosted){
- $('apply').textContent='Apply & restart';$('control').hidden=false;
+ $('apply').hidden=false;$('control').hidden=false;
  $('apply').disabled=true;refresh().then(()=>$('apply').disabled=false).catch(e=>note(e.message,true));
  setInterval(poll,10000);
  document.addEventListener('visibilitychange',poll);
-}
+}else $('apply').hidden=true;

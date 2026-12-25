@@ -57,6 +57,7 @@ type Settings struct {
 	Ads              bool       `json:"ads"`
 	QUIC             bool       `json:"quic"`
 	Torrent          bool       `json:"torrent"`
+	Router           Router     `json:"router,omitempty"`
 }
 
 var idPattern = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,48}$`)
@@ -199,15 +200,15 @@ func compileBound(s Settings, listen string) ([]byte, error) {
 func buildConfig(s Settings, listen string) (M, error) {
 	// A local loopback listener uses the host routing table for outgoing traffic.
 	source := func(p Provider) string {
-		if listen != containerIP {
+		if listen != s.router().EditorIP {
 			return ""
 		}
-		return p.sourceIP()
+		return p.sourceIP(s.router())
 	}
 	if len(s.Profiles) > 320 || len(s.Policies) > 64 || len(s.Listeners) < 1 || len(s.Listeners) > 16 {
 		return nil, fmt.Errorf("Use 1–16 listeners and up to 64 policies and 320 profiles")
 	}
-	ids, err := providerIDs(s.Providers)
+	ids, err := s.providerIDs()
 	if err != nil {
 		return nil, err
 	}
@@ -331,7 +332,7 @@ func buildConfig(s Settings, listen string) (M, error) {
 		inTag := fmt.Sprintf("lan-%d", l.Port)
 		opts := M{}
 		if l.Protocol != "http" {
-			opts = M{"auth": "noauth", "udp": true, "ip": "192.168.88.1"}
+			opts = M{"auth": "noauth", "udp": true, "ip": s.router().LANAddress}
 		}
 		in = append(in, M{"tag": inTag, "listen": listen, "port": l.Port, "protocol": l.Protocol, "settings": opts, "sniffing": M{"enabled": true, "destOverride": []string{"http", "tls"}, "routeOnly": len(policy.Routes) > 0}})
 		for _, rule := range policy.Routes {
@@ -356,7 +357,7 @@ func buildConfig(s Settings, listen string) (M, error) {
 	rules = append(rules, bypass...)
 	rules = append(rules, fallback...)
 	dns["servers"] = resolvers
-	if listen != containerIP {
+	if listen != s.router().EditorIP {
 		dns["servers"] = []string{"localhost"}
 		for _, o := range out {
 			delete(o, "sendThrough")

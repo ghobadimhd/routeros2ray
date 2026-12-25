@@ -9,6 +9,19 @@ import (
 	"testing"
 )
 
+func TestMissingXrayBinary(t *testing.T) {
+	s := &studio{binary: filepathMissing(t), dir: t.TempDir()}
+	err := s.validateFile(s.path("xray.json"))
+	if err == nil || !strings.Contains(err.Error(), "missing") {
+		t.Fatalf("Expected a missing Xray error, got %v", err)
+	}
+}
+
+func filepathMissing(t *testing.T) string {
+	t.Helper()
+	return t.TempDir() + "/xray"
+}
+
 func TestStateAndStatus(t *testing.T) {
 	a := sample()
 	if err := a.upgrade(); err != nil {

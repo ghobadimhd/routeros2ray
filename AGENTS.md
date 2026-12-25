@@ -28,7 +28,7 @@ Settings version 5 migrates earlier listener-specific provider/profile assignmen
 
 ## Build and verification
 
-Run `make` for Go tests, browser-script tests, Xray validation and the ARM64 release. The outputs are `dist/lte-studio-v2.tar`, `dist/routeros2ray-arm64.zip` and `dist/index.html`. Build assets are pinned and verified by `scripts/assets.py` and cached under `.cache/`.
+Run `make` for Go tests, browser-script tests, Xray validation and the ARM64 release. The outputs include the version from `VERSION`, for example `dist/lte-studio-v2-4.0.8.tar`, `dist/routeros2ray-arm64-4.0.8.zip` and `dist/index-4.0.8.html`. Build assets are pinned and verified by `scripts/assets.py` and cached under `.cache/`.
 
 For the Xray route-explanation regression test, run `R2R_LOOPBACK_TEST=1 make integration`. It needs loopback TCP access. The router image is built by `scripts/package.py`; keep RouterOS container extraction compatibility in mind. Test UI changes in a browser with synthetic data before deploying, then verify the live editor and SOCKS path when authorized.
 

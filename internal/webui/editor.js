@@ -1,59 +1,123 @@
-let selected=0,tab='listeners';
+let selected=0,tab='listeners',listenerEdit=-1,explainHosts={};
 const profileBy=id=>cfg.profiles.find(p=>p.id===id);
 const policyBy=id=>cfg.policies.find(p=>p.id===id);
 const profileOptions=()=>[['','Choose a profile'],...cfg.profiles.map(p=>[p.id,p.name])];
 const providerLabel=p=>p?.providers.map(providerName).join(' + ')||'Choose providers';
+const protocolLabel=value=>({socks:'SOCKS5',mixed:'SOCKS5 + HTTP',http:'HTTP'}[value]||value);
 function showTab(name){
  tab=name;
  if(tab==='router')renderGuide();
  document.querySelectorAll('[data-page]').forEach(el=>el.hidden=el.dataset.page!==tab);
  document.querySelectorAll('[data-tab]').forEach(el=>el.setAttribute('aria-current',el.dataset.tab===tab?'page':'false'));
- $('add').hidden=tab!=='listeners';
- (tab==='listeners'&&cfg.listeners.length?$('listenerActions'):$('saveBar')).append($('dirty'),$('discard'),$('apply'));
- $('saveBar').hidden=tab==='listeners'&&cfg.listeners.length>0;
- if(tab==='listeners')renderTopology();
+ renderTopology();
 }
 document.querySelector('nav').onclick=e=>{const b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;render()}};
+function rememberExplainHosts(){
+ document.querySelectorAll('#listenerList [data-destination]').forEach(el=>{
+  if(el.dataset&&el.dataset.destination!==undefined)explainHosts[el.dataset.destination]=el.value;
+ });
+}
 function render(){
+ rememberExplainHosts();
  if(testedProfile&&(!profileBy(testedProfile)||!validBindings(profileBy(testedProfile))))clearTests();
  $('saveBar').append($('dirty'),$('discard'),$('apply'));
  showPaths();
  $('add').disabled=cfg.listeners.length>=16;
- selected=Math.max(0,Math.min(selected,cfg.listeners.length-1));
- const l=cfg.listeners[selected],policy=policyBy(l?.policy);
- $('listeners').innerHTML=l?'<div class="editor"><div class="blue"><b>Edit listener: '+esc(l.name)+'</b><button id="copyEndpoint" title="Copy listener address">192.168.88.1:'+esc(l.port)+' ⧉</button></div><div class="editBody"><div class="listenForm"><label class="field">Name<input type="text" data-key="name" maxlength="80" value="'+esc(l.name)+'"></label><label class="field">Port<input type="number" data-key="port" min="2080" max="2095" value="'+esc(l.port)+'"></label><label class="field">Protocol<select data-key="protocol">'+options([['socks','SOCKS5'],['mixed','SOCKS5 + HTTP'],['http','HTTP']],l.protocol)+'</select></label><label class="field">Routing policy<select data-key="policy">'+options([['','Choose a policy'],...cfg.policies.map(p=>[p.id,p.name])],l.policy)+'</select></label><div class="field"><b>Default profile</b><button data-policy>'+esc(profileBy(policy?.profile)?.name||'Set up policy')+' ↗</button></div></div><div class="actions"><button data-test="'+esc(policy?.profile||'')+'" '+(!hosted||!policy?.profile?'disabled':'')+'>▷ Test route</button><input id="destination" type="text" aria-label="Destination" placeholder="Domain or IPv4"><button id="explain">Explain route</button><button id="removeListener">Remove</button><div class="spacer"></div><div id="listenerActions" class="actions"></div></div><div id="explanation" role="status"></div></div></div>':'<div class="panel">Add a provider, a profile and a policy, then add a listener.</div>';
- $('profiles').innerHTML=cfg.profiles.map((p,i)=>'<div class="item"><div><b>'+esc(p.name)+'</b><small>'+esc(p.proto.toUpperCase()+' · '+p.address+':'+p.port+' · '+p.transport)+'</small><small>'+esc(providerLabel(p))+'</small></div><button data-test="'+esc(p.id)+'" '+(!hosted?'disabled':'')+'>Test paths</button><button data-edit="'+i+'">Edit</button><button data-delete="'+i+'">Remove</button></div>').join('')||'<p class="empty">Import a share link or add a server profile.</p>';
+ selected=Math.max(0,Math.min(selected,Math.max(cfg.listeners.length-1,0)));
+ if(listenerEdit>=cfg.listeners.length)closeListenerEditor();
+ $('listenerList').innerHTML=cfg.listeners.map((item,i)=>'<div class="item'+(listenerEdit===i&&$('listenerDialog').open||explained&&explained.index===i?' selected':'')+'"><div><b>'+esc(item.name)+'</b><small>:'+esc(item.port)+' · '+esc(protocolLabel(item.protocol))+' · '+esc(policyBy(item.policy)?.name||'Choose a policy')+'</small></div><input data-destination="'+i+'" type="text" aria-label="Destination for '+esc(item.name)+'" placeholder="Domain or IPv4" value="'+esc(explainHosts[i]||'')+'"><button data-explain-listener="'+i+'" type="button">Explain route</button><button data-edit-listener="'+i+'">Edit</button><button data-remove-listener="'+i+'">Remove</button></div>').join('')||'<p class="empty">Add a provider, a profile and a policy, then add a listener.</p>';
+ if(listenerEdit>=0)fillListenerEditor();
+ $('profiles').innerHTML=cfg.profiles.map((p,i)=>'<div class="item'+(edit===i&&!$('profileEditor').hidden?' selected':'')+'"><div><b>'+esc(p.name)+'</b><small>'+esc(p.proto.toUpperCase()+' · '+p.address+':'+p.port+' · '+p.transport)+'</small><small>'+esc(providerLabel(p))+'</small></div><button data-test="'+esc(p.id)+'" '+(!hosted?'disabled':'')+'>Test route</button><button data-edit="'+i+'">Edit</button><button data-delete="'+i+'">Remove</button></div>').join('')||'<p class="empty">Import a share link or add a server profile.</p>';
+ if(edit>=cfg.profiles.length)closeProfileEditor();
  $('policies').innerHTML=cfg.policies.map((p,i)=>'<details class="policyCard" data-policy-id="'+esc(p.id)+'" open><summary>'+esc(p.name)+' · '+cfg.listeners.filter(l=>l.policy===p.id).length+(cfg.listeners.filter(l=>l.policy===p.id).length===1?' listener':' listeners')+'</summary><div class="fields"><label class="field">Policy name<input type="text" data-key="name" value="'+esc(p.name)+'" maxlength="80"></label><label class="field">Default profile<select data-key="profile">'+options(profileOptions(),p.profile)+'</select></label></div>'+routeEditor(p)+'<button data-remove-policy="'+i+'">Remove policy</button></details>').join('')||'<p class="empty">Create a policy to share a default profile and rules across listeners.</p>';
  for(const f of flags)$(f).checked=!!cfg[f];
+ cfg.router=fillRouter(cfg.router);
+ fillRouterForm();
  renderGuide();
  showTab(tab);
  updateDirty();
 }
-$('listeners').oninput=e=>{
- const x=e.target,k=x.dataset.key;
- if(!k)return;
- cfg.listeners[selected][k]=k==='port'?Number(x.value):x.value;
- if(k==='policy')render();
- else {
-  $('copyEndpoint').textContent='192.168.88.1:'+cfg.listeners[selected].port+' ⧉';
-  $('listeners').querySelector('.blue b').textContent='Edit listener: '+cfg.listeners[selected].name;
-  renderTopology();
- }
+function fillListenerEditor(){
+ const l=cfg.listeners[listenerEdit];
+ if(!l)return closeListenerEditor();
+ const policy=policyBy(l.policy);
+ $('listenerTitle').textContent='Edit listener: '+l.name;
+ $('listenerName').value=l.name;
+ $('listenerPort').value=l.port;
+ $('listenerProtocol').value=l.protocol;
+ $('listenerPolicy').innerHTML=options([['','Choose a policy'],...cfg.policies.map(p=>[p.id,p.name])],l.policy);
+ $('listenerEndpoint').textContent='LAN address '+router().lanAddress+':'+l.port;
+ $('listenerPolicyJump').textContent=(profileBy(policy?.profile)?.name||'Set up policy')+' ↗';
+}
+function openListenerEditor(i){
+ if(!cfg.listeners[i])return;
+ listenerEdit=i;selected=i;$('trace').value='';
+ fillListenerEditor();
+ render();
+ if(!$('listenerDialog').open)$('listenerDialog').showModal?.();
+}
+function closeListenerEditor(){
+ listenerEdit=-1;
+ if($('listenerDialog').open)$('listenerDialog').close();
+}
+$('listenerDialog').oninput=$('listenerDialog').onchange=e=>{
+ if(listenerEdit<0)return;
+ const l=cfg.listeners[listenerEdit];
+ if(e.target.id==='listenerName')l.name=e.target.value;
+ else if(e.target.id==='listenerPort')l.port=Number(e.target.value);
+ else if(e.target.id==='listenerProtocol')l.protocol=e.target.value;
+ else if(e.target.id==='listenerPolicy'){l.policy=e.target.value;fillListenerEditor();render();return}
+ else return;
+ fillListenerEditor();
+ const row=$('listenerList').children[listenerEdit];
+ if(row?.querySelector){row.querySelector('b').textContent=l.name;row.querySelector('small').textContent=':'+l.port+' · '+protocolLabel(l.protocol)+' · '+(policyBy(l.policy)?.name||'Choose a policy')}
+ renderTopology();
  updateDirty();
 };
-$('listeners').onclick=e=>{
- const x=e.target;
- if(x.id==='copyEndpoint')copyText('192.168.88.1:'+cfg.listeners[selected].port);
- if(x.id==='explain')explainRoute();
- if(x.id==='removeListener'){cfg.listeners.splice(selected,1);$('trace').value='';render()}
- if(x.hasAttribute('data-policy')){tab='policies';render();const p=policyBy(cfg.listeners[selected].policy);if(p)document.querySelector('[data-policy-id="'+p.id+'"]').scrollIntoView()}
+$('listenerList').oninput=e=>{
+ if(e.target.dataset.destination===undefined)return;
+ explainHosts[e.target.dataset.destination]=e.target.value;
+};
+$('listenerList').onkeydown=e=>{
+ if(e.key!=='Enter'||e.target.dataset.destination===undefined)return;
+ e.preventDefault();
+ explainRoute(+e.target.dataset.destination);
+};
+$('listenerList').onclick=e=>{
+ const explain=e.target.closest('[data-explain-listener]'),edit=e.target.closest('[data-edit-listener]'),remove=e.target.closest('[data-remove-listener]');
+ if(explain)explainRoute(+explain.dataset.explainListener);
+ if(edit)openListenerEditor(+edit.dataset.editListener);
+ if(remove){dropExplainHost(+remove.dataset.removeListener);cfg.listeners.splice(+remove.dataset.removeListener,1);$('trace').value='';closeListenerEditor();render()}
+};
+function dropExplainHost(index){
+ const next={};
+ for(const [key,value] of Object.entries(explainHosts)){
+  const i=+key;
+  if(i===index)continue;
+  next[i>index?i-1:i]=value;
+ }
+ explainHosts=next;
+ if(explained){
+  if(explained.index===index){explained=null;$('explanation').textContent=''}
+  else if(explained.index>index)explained.index--;
+ }
+}
+$('closeListener').onclick=()=>{closeListenerEditor();render()};
+$('listenerDialog').onclose=()=>{listenerEdit=-1};
+$('copyEndpoint').onclick=()=>{if(listenerEdit>=0)copyText(router().lanAddress+':'+cfg.listeners[listenerEdit].port)};
+$('removeListener').onclick=()=>{if(listenerEdit<0)return;dropExplainHost(listenerEdit);cfg.listeners.splice(listenerEdit,1);$('trace').value='';closeListenerEditor();render()};
+$('listenerPolicyJump').onclick=()=>{
+ const p=policyBy(cfg.listeners[listenerEdit]?.policy);
+ closeListenerEditor();tab='policies';render();
+ if(p)document.querySelector('[data-policy-id="'+p.id+'"]')?.scrollIntoView();
 };
 $('add').onclick=()=>{
  const port=Array.from({length:16},(_,i)=>2080+i).find(n=>!cfg.listeners.some(l=>l.port===n));
  if(!port)return;
  selected=cfg.listeners.length;
  cfg.listeners.push({name:'Listener '+port,port,protocol:'socks',policy:cfg.policies.length===1?cfg.policies[0].id:''});
- $('trace').value='';render();
+ $('trace').value='';
+ openListenerEditor(selected);
 };
 $('newPolicy').onclick=()=>{
  if(cfg.policies.length>=64)return note('Policy limit reached.',true);
@@ -69,6 +133,7 @@ $('policies').oninput=e=>{
   if(x.dataset.routeKey==='kind')row.querySelector('[data-route-key="match"]').placeholder=x.value==='domain'?'*.ir, example.org':'203.0.113.4, 198.51.100.0/24';
  }
  updateDirty();
+ renderTopology();
 };
 $('policies').onclick=e=>{
  const d=e.target.dataset,card=e.target.closest('[data-policy-id]');
@@ -84,17 +149,20 @@ $('policies').onclick=e=>{
  render();
 };
 for(const f of flags)$(f).onchange=()=>{cfg[f]=$(f).checked;updateDirty()};
-function dialog(isImport){
- $('importFields').hidden=!isImport;$('profileFields').hidden=isImport;
- $('title').textContent=isImport?'Import profiles':edit<0?'New server profile':'Edit profile';
- $('note').textContent=isImport?'Paste v2rayN share links, a base64 list, or Xray JSON. Supported LAN listeners use ports 2080–2095.':'Choose the server protocol and transport. TLS certificates are verified.';
- note('',false,'err');$('modal').showModal();
+function dialog(){
+ $('title').textContent='Import profiles';
+ $('note').textContent='Paste v2rayN share links, a base64 list, or Xray JSON. Supported LAN listeners use ports 2080–2095.';
+ note('',false,'errImport');$('modal').showModal();
+}
+function closeProfileEditor(){
+ $('profileEditor').hidden=true;$('secret').value='';edit=-1;
 }
 $('close').onclick=()=>$('modal').close();
-$('modal').onclose=()=>{$('paste').value='';$('secret').value='';$('file').value=''};
-$('import').onclick=()=>dialog(true);
+$('closeProfile').onclick=()=>{closeProfileEditor();render()};
+$('modal').onclose=()=>{$('paste').value='';$('file').value=''};
+$('import').onclick=()=>dialog();
 $('browse').onclick=()=>$('file').click();
-$('file').onchange=async()=>{const f=$('file').files[0];if(!f)return;if(f.size>1048576){note('Choose a file under 1 MiB.',true,'err');return}$('paste').value=await f.text();$('load').click()};
+$('file').onchange=async()=>{const f=$('file').files[0];if(!f)return;if(f.size>1048576){note('Choose a file under 1 MiB.',true,'errImport');return}$('paste').value=await f.text();$('load').click()};
 const protocols=[['vmess','VMess'],['vless','VLESS'],['trojan','Trojan'],['shadowsocks','Shadowsocks'],['socks','SOCKS5'],['http','HTTP'],['hysteria','Hysteria2']];
 $('proto').innerHTML=options(protocols,'vmess');
 $('protocolMenu').innerHTML=protocols.map(([v,n])=>'<button data-proto="'+v+'">'+n+'</button>').join('');
@@ -128,7 +196,11 @@ function manual(i,proto='vmess'){
  $('secret').placeholder=i>=0&&!p.secret?'Leave blank to keep stored credential':'Required';
  $('bindings').innerHTML=paths().map(path=>'<label><input type="checkbox" value="'+esc(path.id)+'" '+(!p.providers||p.providers.includes(path.id)?'checked':'')+'> '+esc(path.name)+'</label>').join('')||'Add a provider first.';
  updateFields();
- dialog(false);
+ $('profileTitle').textContent=i<0?'New server profile':'Edit profile: '+p.name;
+ $('profileHelp').textContent='Choose the server protocol and transport. TLS certificates are verified.';
+ note('',false,'err');
+ $('profileEditor').hidden=false;
+ render();
 }
 
 $('profiles').onclick=e=>{
@@ -137,7 +209,10 @@ $('profiles').onclick=e=>{
  if(d.delete!==undefined){
   const p=cfg.profiles[+d.delete];
   if(cfg.policies.some(l=>l.profile===p.id||l.routes?.some(r=>r.target==='profile:'+p.id))){note('Change the policies that use this profile before removing it.',true);return}
-  cfg.profiles.splice(+d.delete,1);render();
+  cfg.profiles.splice(+d.delete,1);
+  if(edit===+d.delete)closeProfileEditor();
+  else if(edit>+d.delete)edit--;
+  render();
  }
 };
 function addProfile(p){
@@ -156,5 +231,5 @@ $('profileFields').onsubmit=e=>{
  if(edit>=0&&!p.secret&&cfg.profiles[edit].secret)p.secret=cfg.profiles[edit].secret;
  if(edit<0)addProfile(p);else cfg.profiles[edit]=p;
  if(p.id===testedProfile)clearTests();
- $('modal').close();render();
+ closeProfileEditor();render();
 };

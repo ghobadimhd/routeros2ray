@@ -277,7 +277,7 @@ func TestUpgradeImplicitProviders(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if a.Version != settingsVersion || len(a.Providers) != 3 || a.Providers[0].ID != "9" || a.Providers[1].ID != "7" || a.Listeners[2].Policy != "policy-2082" || a.Providers[0].sourceIP() != "172.31.208.2" || a.Providers[1].sourceIP() != "172.31.208.3" {
+	if a.Version != settingsVersion || len(a.Providers) != 3 || a.Providers[0].ID != "9" || a.Providers[1].ID != "7" || a.Listeners[2].Policy != "policy-2082" || a.Providers[0].sourceIP(a.router()) != "172.31.208.2" || a.Providers[1].sourceIP(a.router()) != "172.31.208.3" {
 		t.Fatalf("Wrong migration: %+v", a)
 	}
 	if _, err := compileOld(a); err != nil {

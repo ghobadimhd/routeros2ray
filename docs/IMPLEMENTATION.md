@@ -6,11 +6,11 @@ The app has two parts. The browser shows the settings. A Go service in the route
 
 ## Two different jobs
 
-**WinBox** changes RouterOS. It creates the network, routes, firewall rules and container. You run the commands yourself. See [RouterOS commands explained](ROUTEROS.md).
+**WinBox or the deploy script** changes RouterOS. They create the network, routes, firewall rules and container. The app shows the commands for the deployed parameters. You can still run those commands yourself. See [RouterOS commands explained](ROUTEROS.md).
 
 **The web app** changes Xray. It can start and stop Xray inside its own container. It has no router password or RouterOS API client.
 
-When you open the offline HTML file, the browser can edit and export a setup. To apply it, open the router UI and import the file.
+When you open the offline HTML file, the browser can edit a setup. Use **Settings** to export or restore a setup file. To apply it, open the router UI and restore or import the file.
 
 ## What is a profile?
 
@@ -29,7 +29,7 @@ A **provider** is a path to the internet. A profile can use one provider or bala
 
 A port check tells you that the local service is ready. Test a real website through the proxy to check the remote server and the provider.
 
-The UI polls GET /status every ten seconds while visible. Test paths starts a separate Xray process with loopback HTTP ports, one per selected provider. It measures an HTTPS request to www.gstatic.com/generate_204, reports the stage and time, and exits. Tests do not update routing.
+The UI polls GET /status every ten seconds while visible. Test route starts a separate Xray process with loopback HTTP ports, one per selected provider. It measures an HTTPS request to www.gstatic.com/generate_204, reports the stage and time, and exits. Tests do not update routing.
 
 The app can also run `POST /restart` and `POST /restore`. `GET /state` returns the settings and process status. It omits passwords and UUIDs. The browser sends requests to the same web address. The service checks the host and origin before accepting changes.
 
@@ -67,4 +67,4 @@ Version 5 stores the ordered list with each policy. An older listener gets a pol
 
 Xray shares one DNS resolver list across listeners. Resolver tags bind queries to each provider source IP; RouterOS policy routing takes care of the next hop.
 
-The topology shows each listener and its policy name, then the destination profiles and providers. The online Explain route action evaluates TCP port 443 using a separate Xray process. It keeps DNS rules and replaces traffic outbounds with tagged blackholes. The offline editor previews explicit rules and warns when DNS or geo data can change the result. A custom Direct rule has a separate branch from the policy to the first provider. Shared Direct exceptions are controlled in Settings.
+The topology stays visible on every tab. It shows listeners, then routing policies, then destination profiles, then providers. **Test route** belongs to a profile. It checks each provider used by that profile. Each listener row has a destination box and **Explain route**. The online Explain route action evaluates TCP port 443 using a separate Xray process. It keeps DNS rules and replaces traffic outbounds with tagged blackholes. After a successful explanation, the matching listener, policy, profile or Direct branch, and providers are highlighted in the topology. The offline editor previews explicit rules and warns when DNS or geo data can change the result. A custom Direct rule has a separate branch from the policy to the first provider. Shared Direct exceptions are controlled in Settings. Listener edits open in a dialog. Profile and provider edits open on the same page as the rest of the draft.

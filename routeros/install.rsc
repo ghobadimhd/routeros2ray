@@ -19,4 +19,4 @@
 /ip/firewall/nat/add chain=dstnat action=dst-nat in-interface=bridge src-address=192.168.88.0/24 dst-address=192.168.88.1 protocol=tcp dst-port=2080-2095 to-addresses=172.31.208.2 comment="Studio2 TCP listeners"
 /ip/firewall/nat/add chain=dstnat action=dst-nat in-interface=bridge src-address=192.168.88.0/24 dst-address=192.168.88.1 protocol=udp dst-port=2080-2095 to-addresses=172.31.208.2 comment="Studio2 UDP listeners"
 /container/mounts/add list=STUDIO2 src=disk1/dlx-config dst=/config mode=rw
-/container/add name=lte-studio-v2 file=disk1/lte-studio-v2.tar interface=veth-dlx root-dir=disk1/studio2-root layer-dir=disk1/studio2-layers mountlists=STUDIO2 memory-max=268435456 start-on-boot=no logging=yes
+/container/add name=lte-studio-v2 file=disk1/lte-studio-v2.tar interface=veth-dlx root-dir=disk1/studio2-root mountlists=STUDIO2 memory-max=268435456 start-on-boot=no logging=yes

@@ -88,7 +88,7 @@ function importData(raw){
   if(data.studio!==settingsVersion)upgradeSetup(setup);
   const {profiles,policies,listeners}=setup;
   if(!providers.length||!validPaths(providers)||!profiles.every(p=>(p.secret||['socks','http'].includes(p.proto))&&/^[a-zA-Z0-9_-]{1,48}$/.test(p.id)&&validBindings(p,providers))||!Array.isArray(policies)||policies.length>64||new Set(policies.map(p=>p.id)).size!==policies.length||new Set(profiles.map(p=>p.id)).size!==profiles.length||!policies.every(p=>typeof p.name==='string'&&/^[a-zA-Z0-9_-]{1,48}$/.test(p.id)&&profiles.some(x=>x.id===p.profile)&&validListenerRoutes(p,profiles))||!listeners.every(l=>typeof l.name==='string'&&Number.isInteger(l.port)&&l.port>=2080&&l.port<=2095&&policies.some(p=>p.id===l.policy)&&['socks','mixed','http'].includes(l.protocol)))throw Error();
-  clearTests();selected=0;cfg={version:settingsVersion,providers,listeners,profiles,policies,...Object.fromEntries(flags.map(f=>[f,!!settings[f]]))};
+  clearTests();selected=0;cfg={version:settingsVersion,providers,listeners,profiles,policies,router:fillRouter(settings.router),...Object.fromEntries(flags.map(f=>[f,!!settings[f]]))};
   $('trace').value='';return 'Setup imported. Review each listener before applying.'+(migrated?' Old LTE pair selections now balance across all providers.':'');
  }
  const singleIn=data?.protocol&&['socks','http','mixed'].includes(data.protocol);
@@ -118,4 +118,4 @@ function importData(raw){
  if(!added&&!imported)throw Error();
  return 'Imported '+added+' profiles and '+imported+' listeners.'+(skipped?' Skipped '+skipped+' unsupported or conflicting entries.':'')+' Check provider assignments.';
 }
-$('load').onclick=()=>{try{const result=importData($('paste').value.trim());$('modal').close();render();note(result)}catch{note('No new supported profiles found. Check the link, JSON, or transport.',true,'err')}};
+$('load').onclick=()=>{try{const result=importData($('paste').value.trim());$('modal').close();render();note(result)}catch{note('No new supported profiles found. Check the link, JSON, or transport.',true,'errImport')}};

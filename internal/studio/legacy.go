@@ -96,7 +96,8 @@ const settingsVersion = 5
 // once, keeping their IDs and putting the former direct/DNS path first.
 func (s *Settings) upgrade() error {
 	if s.Version == settingsVersion {
-		return nil
+		s.fillRouter()
+		return s.Router.valid()
 	}
 	if s.Version == 3 || s.Version == 4 {
 		return s.upgradePolicies()
@@ -190,5 +191,6 @@ func (s *Settings) upgradePolicies() error {
 		}
 	}
 	s.Version = settingsVersion
-	return nil
+	s.fillRouter()
+	return s.Router.valid()
 }

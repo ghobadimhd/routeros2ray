@@ -2,7 +2,7 @@
 
 ![A SOCKS request reaches Xray and leaves through one of the configured providers.](diagrams/traffic.png)
 
-The diagram shows two example providers. In the app, you add your own providers. You can use up to five source addresses on the private `172.31.208.0/29` network. The examples below use `bridge` as the LAN interface, `192.168.88.0/24` as the LAN, and RouterOS v7 with containers enabled.
+The diagram shows two example providers. In the app, you add your own providers. You can use the usable addresses on the deployed container subnet, except the gateway. The examples below use `bridge` as the LAN interface, `192.168.88.0/24` as the LAN, `172.31.208.0/29` as the container subnet, and RouterOS v7 with containers enabled. If you deploy a different bridge or subnet, use the commands from the **RouterOS** tab. Those commands follow the parameters in Settings.
 
 | Command or setting | What it does |
 | --- | --- |
@@ -17,7 +17,7 @@ Run `network.rsc` and `install.rsc` only during a fresh install. They create res
 
 ## Commands for one provider
 
-Open **Connection paths → Router commands**. Use the commands from the app, which fill in the names and addresses for your provider.
+Open **Providers → Router commands**. Use the commands from the app, which fill in the names and addresses for your provider.
 
 1. **WAN address.** `/ip/address/print` checks the router-side address on the modem link. The modem's gateway is a different address. If you use DHCP, do not add a second address. For a static setup, use the subnet length from the modem configuration. Ping the gateway from the WAN IP before continuing.
 2. **Routing table.** `/routing/table/add ... fib` creates a separate table for this provider. `/ip/route/add ... routing-table=... gateway=...@main` adds a default route in that table only. `@main` tells RouterOS where to look up the gateway. After the update, make sure `immediate-gw` names the WAN interface you entered.

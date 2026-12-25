@@ -113,6 +113,9 @@ func (s *studio) start(a Settings) error {
 	cmd := exec.Command(s.binary, "run", "-config", s.path(".candidate.json"))
 	cmd.Stdout = io.Discard
 	cmd.Stderr = io.Discard
+	if err := missingXray(s.binary); err != nil {
+		return err
+	}
 	if err := cmd.Start(); err != nil {
 		return errors.New("Xray failed to launch")
 	}
@@ -221,6 +224,7 @@ func (s *studio) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method == "GET" && r.URL.Path == "/state" {
 		a := s.active
+		a.fillRouter()
 		a.Profiles = append([]Server{}, a.Profiles...)
 		for i := range a.Profiles {
 			a.Profiles[i].Secret = ""
@@ -312,7 +316,8 @@ func env(name, fallback string) string {
 	return fallback
 }
 func Serve() {
-	s := &studio{addr: env("DLX_LISTEN", "172.31.208.2:8090"), dir: env("DLX_DIR", "/config"), binary: env("DLX_XRAY", "/xray"), listen: env("DLX_BIND", containerIP), revision: uint64(time.Now().UnixMilli()), active: Settings{Version: settingsVersion, Iran: true, Ads: true, QUIC: true, Torrent: true}}
+	defaults := defaultRouter()
+	s := &studio{addr: env("DLX_LISTEN", defaults.EditorIP+":8090"), dir: env("DLX_DIR", "/config"), binary: env("DLX_XRAY", "/xray"), listen: env("DLX_BIND", containerIP), revision: uint64(time.Now().UnixMilli()), active: Settings{Version: settingsVersion, Iran: true, Ads: true, QUIC: true, Torrent: true, Router: defaults}}
 	s.checkSavedCandidate()
 	if err := s.load(); err != nil {
 		log.Print("Xray startup failed: ", err)
