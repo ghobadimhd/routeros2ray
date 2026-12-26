@@ -191,6 +191,22 @@ For removal, copy **Removal** commands before deleting a provider if you want to
 
 For a fresh-install uninstall, stop the container, run the removal commands for each provider, and then run `remove.rsc` and `remove-network.rsc` as needed. Keep your router backup until the setup and ordinary LAN internet are both working.
 
+## Choose how a profile uses providers
+
+Open **Profiles → Edit**. If the profile uses more than one provider, choose **How to use providers**.
+
+**Take turns** is the default. New connections use the selected providers in order. If one link fails, connections assigned to it can fail too. You can turn on **Skip failed providers** so new connections avoid a provider that fails the probe.
+
+You can also choose **Random**, **Lowest delay**, **Most stable**, or **Default and backup**. **Default and backup** keeps one **Default provider** and moves new connections to a backup if the default fails the probe, exceeds the maximum probe delay, or has too many failed probes. These checks use a small HTTPS probe. They do not fail over from download speed.
+
+Apply the draft after you change the strategy. RouterOS does not need new routes or firewall rules for this. See [Use the editor](GUIDE.md) for the probe fields.
+
+## Measure download speed
+
+**Speed test** on a profile measures each selected provider through that VPN path. **Speed test** on a provider measures raw speed from that provider source address, without a profile. The test opens four download connections, ignores the first 2 seconds, and then measures for up to 8 seconds. Speed is total bytes divided by the measured time. The test does not change routing.
+
+A profile speed test measures each provider separately. It does not measure the combined strategy. Two providers do not add their download speeds together.
+
 ## Send one listener to more than one profile
 
 In **Routing policies**, choose **Default profile** and add rules. In **Listeners**, choose the policy. More than one listener can use the same policy. On a listener row, enter a domain or IPv4 address and choose **Explain route**.

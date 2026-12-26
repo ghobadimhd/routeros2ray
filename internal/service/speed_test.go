@@ -15,7 +15,7 @@ func TestMeasureDownload(t *testing.T) {
 	}))
 	defer server.Close()
 	got := measureURL(context.Background(), "wan2", server.Client(), server.URL)
-	if got.Stage != "OK" || got.Bytes != int64(len(payload)) || got.Mbps <= 0 || got.Provider != "wan2" {
+	if got.Stage != "OK" || got.Bytes < int64(len(payload)) || got.Mbps <= 0 || got.Provider != "wan2" || got.Threads != speedThreads {
 		t.Fatalf("download result %+v", got)
 	}
 }

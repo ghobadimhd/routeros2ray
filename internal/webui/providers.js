@@ -254,7 +254,7 @@ $('removeCmd').ontoggle=async()=>{
 function removeProvider(id,replacement){
  const {remaining,affected}=removalImpact(id);
  if(remaining.length&&affected.length&&!remaining.some(p=>p.id===replacement))return false;
- for(const p of cfg.profiles){p.providers=p.providers.filter(x=>x!==id);if(!p.providers.length&&remaining.length)p.providers=[replacement]}
+ for(const p of cfg.profiles){p.providers=p.providers.filter(x=>x!==id);if(!p.providers.length&&remaining.length)p.providers=[replacement];if(p.primary===id)p.primary=p.providers[0]||'';if(p.providers.length<2){delete p.strategy;delete p.primary;delete p.skipFailed;delete p.probeInterval;delete p.probeTimeout;delete p.maxRTT;delete p.tolerance}}
  cfg.providers=remaining;
  if(cfg.directProvider===id)cfg.directProvider=remaining[0]?.id||'';
  clearTests();

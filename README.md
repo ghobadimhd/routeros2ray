@@ -39,7 +39,7 @@ The first build downloads public Xray and routing files. The build checks their 
 5. Check the **Route topology** diagram on any tab. Use **Trace** to filter the diagram. Click a listener, policy, profile, or provider in the diagram to open its settings.
 6. Press **Apply & restart**. Check your connection using the test in the setup guide.
 
-There are no preset providers, profiles, or listeners. Each provider row has commands, edit, and remove controls. Each listener row has a destination box, **Explain route**, **Edit**, and **Remove**. Select multiple providers on a profile to share new VPN connections across those links. Use **Test route** on a profile to check its providers. Use **Speed test** next to it to measure download speed through that profile. Use **Speed test** on a provider, or on the provider in the diagram, to measure raw speed without a profile. RouterOS changes are manual.
+There are no preset providers, profiles, or listeners. Each provider row has commands, edit, and remove controls. Each listener row has a destination box, **Explain route**, **Edit**, and **Remove**. Select multiple providers on a profile, then choose **Take turns**, **Random**, **Lowest delay**, **Most stable**, or **Default and backup**. Use **Test route** on a profile to check its providers. Use **Speed test** next to it to measure download speed through that profile. Use **Speed test** on a provider, or on the provider in the diagram, to measure raw speed without a profile. RouterOS changes are manual. See [Use the editor](docs/GUIDE.md) for the provider strategies and the speed test.
 
 The offline editor exports and restores a setup file from **Settings**. Keep that file private because it contains your credentials.
 

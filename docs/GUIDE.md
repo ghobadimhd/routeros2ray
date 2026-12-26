@@ -34,7 +34,31 @@ Open **Profiles**. Use **Import profiles** for a share link or supported Xray JS
 
 ![The Profiles tab lists VPN servers and the providers each profile uses.](assets/editor-profiles.png)
 
-If you select more than one provider, Xray takes turns using those links for new connections. One download still uses one provider. **Test route** and **Speed test** work in the router editor. They stay disabled in the offline file.
+If you select more than one provider, choose **How to use providers**. **Take turns** is the default. Existing setups keep that behavior.
+
+| Choice | What it does |
+| --- | --- |
+| **Take turns** | New connections use the selected providers in order. |
+| **Random** | Each new connection picks one selected provider at random. |
+| **Lowest delay** | Xray probes each selected provider and uses the path with the lowest probe delay. |
+| **Most stable** | Xray probes each selected provider and prefers the more stable paths. |
+| **Default and backup** | New connections use the default provider while it is healthy. If that provider fails, new connections move to a backup. They return when the default is healthy again. |
+
+**Take turns** and **Random** can also **Skip failed providers**. Any choice that probes providers can set **Probe interval** from 10 to 120 seconds. The default is 10 seconds.
+
+**Default and backup** needs a **Default provider**. New connections stay on that provider while it is healthy.
+
+For **Most stable** and **Default and backup**, you can also set:
+
+- **Probe timeout**, from 1 to 15 seconds. The default is 5 seconds.
+- **Maximum probe delay**, from 100 to 10000 milliseconds. Leave it blank for no limit.
+- **Allowed probe failure rate**, from 0.05 to 0.95. Leave it blank for no limit.
+
+These probes check whether a small HTTPS request succeeds and how long it takes. They do not measure download Mbit/s. A path can answer the probe quickly and still be slow for a download. A strategy change applies to new connections. A download that already started stays on its current provider.
+
+One download still uses one provider. Two providers do not add their speeds together.
+
+**Test route** and **Speed test** work in the router editor. They stay disabled in the offline file. **Speed test** opens four download connections, ignores the first 2 seconds, then measures for up to 8 seconds. The result is total bytes divided by the measured time.
 
 ## Create a routing policy
 

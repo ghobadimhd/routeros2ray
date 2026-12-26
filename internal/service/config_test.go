@@ -123,6 +123,107 @@ func TestProviderBindings(t *testing.T) {
 		t.Fatal("Round robin must work without an external health check")
 	}
 }
+
+func TestProfileStrategies(t *testing.T) {
+	compileStrategy := func(t *testing.T, change func(*Server)) (map[string]any, Settings) {
+		t.Helper()
+		a := sample()
+		if err := a.upgrade(); err != nil {
+			t.Fatal(err)
+		}
+		a.Profiles[0].Providers = []string{"wan2", "wan3", "wan4"}
+		change(&a.Profiles[0])
+		b, err := compile(a)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var cfg map[string]any
+		if err := json.Unmarshal(b, &cfg); err != nil {
+			t.Fatal(err)
+		}
+		return cfg, a
+	}
+	findBalancer := func(t *testing.T, cfg map[string]any) map[string]any {
+		t.Helper()
+		routing := cfg["routing"].(map[string]any)
+		bals := routing["balancers"].([]any)
+		for _, item := range bals {
+			bal := item.(map[string]any)
+			if bal["tag"] == "balance-test" || bal["tag"] == "balance-variant-3" {
+				return bal
+			}
+		}
+		t.Fatal("missing profile balancer")
+		return nil
+	}
+	t.Run("random", func(t *testing.T) {
+		cfg, _ := compileStrategy(t, func(p *Server) { p.Strategy = "random" })
+		bal := findBalancer(t, cfg)
+		if bal["strategy"].(map[string]any)["type"] != "random" || cfg["observatory"] != nil {
+			t.Fatalf("random balancer %+v", bal)
+		}
+	})
+	t.Run("skip failed", func(t *testing.T) {
+		cfg, _ := compileStrategy(t, func(p *Server) { p.SkipFailed = true })
+		bal := findBalancer(t, cfg)
+		if bal["fallbackTag"] == "" || cfg["observatory"] == nil {
+			t.Fatal("skip failed needs observatory and a fallback")
+		}
+	})
+	t.Run("least ping", func(t *testing.T) {
+		cfg, _ := compileStrategy(t, func(p *Server) { p.Strategy = "leastPing"; p.ProbeInterval = 15 })
+		bal := findBalancer(t, cfg)
+		obs := cfg["observatory"].(map[string]any)
+		if bal["strategy"].(map[string]any)["type"] != "leastPing" || obs["probeInterval"] != "15s" {
+			t.Fatalf("least ping %+v %+v", bal, obs)
+		}
+	})
+	t.Run("least load", func(t *testing.T) {
+		cfg, _ := compileStrategy(t, func(p *Server) {
+			p.Strategy = "leastLoad"
+			p.MaxRTT = 800
+			p.Tolerance = 0.4
+			p.ProbeTimeout = 3
+		})
+		bal := findBalancer(t, cfg)
+		settings := bal["strategy"].(map[string]any)["settings"].(map[string]any)
+		burst := cfg["burstObservatory"].(map[string]any)["pingConfig"].(map[string]any)
+		if bal["strategy"].(map[string]any)["type"] != "leastLoad" || settings["maxRTT"] != "800ms" || settings["tolerance"] != 0.4 || burst["timeout"] != "3s" {
+			t.Fatalf("least load %+v %+v", settings, burst)
+		}
+	})
+	t.Run("active backup", func(t *testing.T) {
+		cfg, a := compileStrategy(t, func(p *Server) {
+			p.Strategy = "activeBackup"
+			p.Primary = "wan3"
+			p.MaxRTT = 600
+		})
+		bal := findBalancer(t, cfg)
+		primary := outboundTag(a.Profiles[0].ID, "wan3")
+		settings := bal["strategy"].(map[string]any)["settings"].(map[string]any)
+		if bal["fallbackTag"] != primary || settings["expected"] != float64(1) || settings["maxRTT"] != "600ms" {
+			t.Fatalf("active backup %+v", bal)
+		}
+		costs := settings["costs"].([]any)
+		if len(costs) != 2 {
+			t.Fatalf("expected backup costs, got %+v", costs)
+		}
+	})
+	a := sample()
+	if err := a.upgrade(); err != nil {
+		t.Fatal(err)
+	}
+	a.Profiles[0].Strategy = "bonding"
+	if _, err := compile(a); err == nil {
+		t.Fatal("accepted unknown strategy")
+	}
+	a.Profiles[0].Strategy = "activeBackup"
+	a.Profiles[0].Primary = "wan2"
+	a.Profiles[0].Providers = []string{"wan3"}
+	if _, err := compile(a); err == nil {
+		t.Fatal("accepted a default provider outside the profile")
+	}
+}
 func TestCustomProviderSource(t *testing.T) {
 	a := sample()
 	a.Providers[0].Source = "172.31.208.6"
@@ -242,6 +343,29 @@ func TestXray(t *testing.T) {
 			}
 			a.Profiles[0] = p
 			b, err := compileOld(a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			file := filepath.Join(t.TempDir(), "xray.json")
+			if err = os.WriteFile(file, b, 0600); err != nil {
+				t.Fatal(err)
+			}
+			if msg, err := exec.Command(binary, "run", "-test", "-config", file).CombinedOutput(); err != nil {
+				t.Fatalf("%v: %s", err, msg)
+			}
+		})
+	}
+	if err := a.upgrade(); err != nil {
+		t.Fatal(err)
+	}
+	a.Profiles[0] = base
+	a.Profiles[0].Providers = []string{"wan2", "wan3"}
+	for _, strategy := range []string{"random", "leastPing", "leastLoad", "activeBackup"} {
+		t.Run("strategy-"+strategy, func(t *testing.T) {
+			a.Profiles[0].Strategy = strategy
+			a.Profiles[0].Primary = "wan2"
+			a.Profiles[0].SkipFailed = strategy == "random"
+			b, err := compile(a)
 			if err != nil {
 				t.Fatal(err)
 			}

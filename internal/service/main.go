@@ -361,7 +361,7 @@ func Serve() {
 	if err := s.load(); err != nil {
 		log.Print("Xray startup failed: ", err)
 	}
-	server := http.Server{Addr: s.addr, Handler: s, ReadHeaderTimeout: 4 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 90 * time.Second, IdleTimeout: 15 * time.Second, MaxHeaderBytes: 8192}
+	server := http.Server{Addr: s.addr, Handler: s, ReadHeaderTimeout: 4 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 180 * time.Second, IdleTimeout: 15 * time.Second, MaxHeaderBytes: 8192}
 	ctx, quit := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer quit()
 	go func() { <-ctx.Done(); server.Close() }()

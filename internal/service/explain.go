@@ -50,6 +50,8 @@ func (s *service) explain(ctx context.Context, a Settings, port int, host string
 	defer socket.Close()
 	config["inbounds"] = []M{{"listen": "127.0.0.1", "port": socket.Addr().(*net.TCPAddr).Port, "tag": fmt.Sprintf("lan-%d", port), "protocol": "http"}}
 	config["log"] = M{"loglevel": "info"}
+	delete(config, "observatory")
+	delete(config, "burstObservatory")
 	routing := config["routing"].(M)
 	delete(routing, "balancers")
 	var out []M

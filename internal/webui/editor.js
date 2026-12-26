@@ -2,7 +2,14 @@ let selected=0,tab='listeners',listenerEdit=-1,explainHosts={};
 const profileBy=id=>cfg.profiles.find(p=>p.id===id);
 const policyBy=id=>cfg.policies.find(p=>p.id===id);
 const profileOptions=()=>[['','Choose a profile'],...cfg.profiles.map(p=>[p.id,p.name])];
-const providerLabel=p=>p?.providers.map(providerName).join(' + ')||'Choose providers';
+const strategyNames={roundRobin:'Take turns',random:'Random',leastPing:'Lowest delay',leastLoad:'Most stable',activeBackup:'Default and backup'};
+const strategyLabel=p=>strategyNames[p?.strategy||'roundRobin']||'Take turns';
+const providerLabel=p=>{
+ const names=p?.providers.map(providerName).join(' + ')||'Choose providers';
+ if(!p||p.providers.length<2)return names;
+ const extra=p.strategy==='activeBackup'?' · default '+(providerName(p.primary)||providerName(p.providers[0])):p.skipFailed?' · skip failed':'';
+ return names+' · '+strategyLabel(p)+extra;
+};
 const protocolLabel=value=>({socks:'SOCKS5',mixed:'SOCKS5 + HTTP',http:'HTTP'}[value]||value);
 function policyNote(listener){
  const name=policyBy(listener.policy)?.name;
@@ -247,12 +254,51 @@ function updateFields(){
  $('secret').required=!proxy&&edit<0;
 }
 $('proto').onchange=$('transport').onchange=$('security').onchange=updateFields;
+function selectedBindings(){
+ return Array.from($('bindings').querySelectorAll('input:checked'),el=>el.value);
+}
+function updateStrategyFields(){
+ const ids=selectedBindings();
+ const multi=ids.length>1;
+ $('strategyFields').hidden=!multi;
+ if(!multi)return;
+ const strategy=$('strategy').value||'roundRobin';
+ const backup=strategy==='activeBackup';
+ const load=strategy==='leastLoad'||backup;
+ const ping=strategy==='leastPing';
+ const skip=(strategy==='roundRobin'||strategy==='random')&&$('skipFailed').checked;
+ $('primaryField').hidden=!backup;
+ $('skipFailedField').hidden=strategy!=='roundRobin'&&strategy!=='random';
+ $('probeFields').hidden=!(ping||load||skip);
+ $('probeTimeoutField').hidden=!load;
+ $('maxRTTField').hidden=!load;
+ $('toleranceField').hidden=!load;
+ $('primary').innerHTML=options(ids.map(id=>[id,providerName(id)]),ids.includes($('primary').value)?$('primary').value:ids[0]);
+ const help={
+  roundRobin:skip?'New connections take turns among providers that pass the probe. Existing connections stay on their current provider.':'New connections take turns. This does not add the speeds together. If a link fails, connections assigned to it can fail too.',
+  random:skip?'Each new connection picks a working provider at random.':'Each new connection picks a provider at random.',
+  leastPing:'Xray probes each selected provider and sends new connections through the lowest delay path.',
+  leastLoad:'Xray probes each selected provider and prefers the most stable paths that stay under the delay and failure limits.',
+  activeBackup:'New connections use the default provider while it is healthy. If it fails the probe, exceeds the delay limit, or has too many failed probes, new connections move to a backup. They return when the default is healthy again. Xray measures probe delay, not download Mbit/s.'
+ };
+ $('strategyHelp').textContent=help[strategy]||help.roundRobin;
+}
+$('strategy').onchange=$('skipFailed').onchange=updateStrategyFields;
+$('bindings').onchange=updateStrategyFields;
 function manual(i,proto='vmess'){
  edit=i;const p=cfg.profiles[i]||{name:protocols.find(x=>x[0]===proto)[1],proto,port:443,transport:['vmess','vless'].includes(proto)?'ws':'tcp',security:['http','socks','shadowsocks'].includes(proto)?'none':'tls',path:'/',method:proto==='shadowsocks'?'chacha20-ietf-poly1305':'auto'};
  for(const k of fields)$(k).value=p[k]??'';
  $('secret').placeholder=i>=0&&!p.secret?'Leave blank to keep stored credential':'Required';
  $('bindings').innerHTML=paths().map(path=>'<label><input type="checkbox" value="'+esc(path.id)+'" '+(!p.providers||p.providers.includes(path.id)?'checked':'')+'> '+esc(path.name)+'</label>').join('')||'Add a provider first.';
+ $('strategy').value=p.strategy||'roundRobin';
+ $('skipFailed').checked=!!p.skipFailed;
+ $('primary').value=p.primary||p.providers?.[0]||'';
+ $('probeInterval').value=p.probeInterval||'';
+ $('probeTimeout').value=p.probeTimeout||'';
+ $('maxRTT').value=p.maxRTT||'';
+ $('tolerance').value=p.tolerance||'';
  updateFields();
+ updateStrategyFields();
  $('profileTitle').textContent=i<0?'New server profile':'Edit profile: '+p.name;
  $('profileHelp').textContent='Choose the server protocol and transport. TLS certificates are verified.';
  note('',false,'err');
@@ -282,8 +328,22 @@ $('profileFields').onsubmit=e=>{
  const p={...(cfg.profiles[edit]||{id:uid()})};
  for(const k of fields)p[k]=k==='port'?Number($(k).value):$(k).value.trim();
  for(const key of ['flow','username','method','publicKey','shortId','host','path','sni','fingerprint'])if($(key).closest('label').hidden)delete p[key];
- p.providers=Array.from($('bindings').querySelectorAll('input:checked'),el=>el.value);
+ p.providers=selectedBindings();
  if(!p.providers.length)return note('Choose at least one provider.',true,'err');
+ delete p.strategy;delete p.primary;delete p.skipFailed;delete p.probeInterval;delete p.probeTimeout;delete p.maxRTT;delete p.tolerance;
+ if(p.providers.length>1){
+  const strategy=$('strategy').value||'roundRobin';
+  if(strategy!=='roundRobin')p.strategy=strategy;
+  if(strategy==='activeBackup')p.primary=$('primary').value||p.providers[0];
+  if((strategy==='roundRobin'||strategy==='random')&&$('skipFailed').checked)p.skipFailed=true;
+  const ping=strategy==='leastPing',load=strategy==='leastLoad'||strategy==='activeBackup',skip=!!p.skipFailed;
+  if(ping||load||skip){
+   if($('probeInterval').value)p.probeInterval=Number($('probeInterval').value);
+   if(load&&$('probeTimeout').value)p.probeTimeout=Number($('probeTimeout').value);
+   if(load&&$('maxRTT').value)p.maxRTT=Number($('maxRTT').value);
+   if(load&&$('tolerance').value)p.tolerance=Number($('tolerance').value);
+  }
+ }
  if(edit<0&&cfg.profiles.length>=320){note('Profile limit reached.',true,'err');return}
  if(edit>=0&&!p.secret&&cfg.profiles[edit].secret)p.secret=cfg.profiles[edit].secret;
  if(edit<0)addProfile(p);else cfg.profiles[edit]=p;

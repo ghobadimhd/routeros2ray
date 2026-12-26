@@ -10,24 +10,31 @@ import (
 
 type M = map[string]any
 type Server struct {
-	Providers   []string `json:"providers,omitempty"`
-	ID          string   `json:"id"`
-	Name        string   `json:"name"`
-	Proto       string   `json:"proto"`
-	Address     string   `json:"address"`
-	Port        int      `json:"port"`
-	Secret      string   `json:"secret,omitempty"`
-	Method      string   `json:"method,omitempty"`
-	Transport   string   `json:"transport"`
-	Security    string   `json:"security"`
-	SNI         string   `json:"sni,omitempty"`
-	Host        string   `json:"host,omitempty"`
-	Path        string   `json:"path,omitempty"`
-	Flow        string   `json:"flow,omitempty"`
-	Username    string   `json:"username,omitempty"`
-	PublicKey   string   `json:"publicKey,omitempty"`
-	ShortID     string   `json:"shortId,omitempty"`
-	Fingerprint string   `json:"fingerprint,omitempty"`
+	Providers     []string `json:"providers,omitempty"`
+	ID            string   `json:"id"`
+	Name          string   `json:"name"`
+	Proto         string   `json:"proto"`
+	Address       string   `json:"address"`
+	Port          int      `json:"port"`
+	Secret        string   `json:"secret,omitempty"`
+	Method        string   `json:"method,omitempty"`
+	Transport     string   `json:"transport"`
+	Security      string   `json:"security"`
+	SNI           string   `json:"sni,omitempty"`
+	Host          string   `json:"host,omitempty"`
+	Path          string   `json:"path,omitempty"`
+	Flow          string   `json:"flow,omitempty"`
+	Username      string   `json:"username,omitempty"`
+	PublicKey     string   `json:"publicKey,omitempty"`
+	ShortID       string   `json:"shortId,omitempty"`
+	Fingerprint   string   `json:"fingerprint,omitempty"`
+	Strategy      string   `json:"strategy,omitempty"`
+	Primary       string   `json:"primary,omitempty"`
+	SkipFailed    bool     `json:"skipFailed,omitempty"`
+	ProbeInterval int      `json:"probeInterval,omitempty"`
+	ProbeTimeout  int      `json:"probeTimeout,omitempty"`
+	MaxRTT        int      `json:"maxRTT,omitempty"`
+	Tolerance     float64  `json:"tolerance,omitempty"`
 }
 type Policy struct {
 	ID      string          `json:"id"`
@@ -221,6 +228,9 @@ func buildConfig(s Settings, listen string) (M, error) {
 		if len(p.Providers) == 0 {
 			return nil, fmt.Errorf("Choose providers for %s", p.Name)
 		}
+		if err := p.checkStrategy(); err != nil {
+			return nil, err
+		}
 		seen := map[string]bool{}
 		for _, id := range p.Providers {
 			if !oneOf(id, ids...) || seen[id] {
@@ -299,6 +309,8 @@ func buildConfig(s Settings, listen string) (M, error) {
 	used := map[string]bool{}
 	balanced := map[string]bool{}
 	domains := map[string]bool{}
+	observe, burst := []string{}, []string{}
+	observeInterval, burstInterval, burstTimeout := 0, 0, 0
 	resolveProfile := func(p Server) (string, string) {
 		if !domains[p.Address] && net.ParseIP(p.Address) == nil {
 			domains[p.Address] = true
@@ -310,7 +322,7 @@ func buildConfig(s Settings, listen string) (M, error) {
 			if !oneOf(provider, p.Providers...) {
 				continue
 			}
-			tag := "p-" + p.ID + "-lte" + provider
+			tag := outboundTag(p.ID, provider)
 			if !used[tag] {
 				out = append(out, p.outbound(provider, source(path)))
 				used[tag] = true
@@ -320,8 +332,16 @@ func buildConfig(s Settings, listen string) (M, error) {
 		if len(tags) > 1 {
 			balancer := "balance-" + p.ID
 			if !balanced[balancer] {
-				balances = append(balances, M{"tag": balancer, "selector": tags, "strategy": M{"type": "roundRobin"}})
+				balances = append(balances, profileBalancer(p, tags))
 				balanced[balancer] = true
+				if p.needsObservatory() {
+					observe = appendUnique(observe, tags...)
+					observeInterval, _ = mergeProbe(observeInterval, 0, p.probeInterval(), p.probeTimeout())
+				}
+				if p.needsBurst() {
+					burst = appendUnique(burst, tags...)
+					burstInterval, burstTimeout = mergeProbe(burstInterval, burstTimeout, p.probeInterval(), p.probeTimeout())
+				}
 			}
 			return "balancerTag", balancer
 		}
@@ -372,6 +392,12 @@ func buildConfig(s Settings, listen string) (M, error) {
 	config := M{"log": M{"loglevel": "warning"}, "dns": dns, "inbounds": in, "outbounds": out, "routing": routing}
 	if len(balances) > 0 {
 		routing["balancers"] = balances
+	}
+	if len(observe) > 0 {
+		config["observatory"] = M{"subjectSelector": observe, "probeUrl": probeURL, "probeInterval": fmt.Sprintf("%ds", observeInterval), "enableConcurrency": true}
+	}
+	if len(burst) > 0 {
+		config["burstObservatory"] = M{"subjectSelector": burst, "pingConfig": M{"destination": probeURL, "interval": fmt.Sprintf("%ds", burstInterval), "timeout": fmt.Sprintf("%ds", burstTimeout), "sampling": 3, "httpMethod": "GET"}}
 	}
 	return config, nil
 }

@@ -14,15 +14,20 @@ import (
 	"net/url"
 	"os/exec"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 )
 
-// A short download is enough to compare paths. The window keeps the request
-// inside the web server write timeout even when a profile uses several providers.
+// Measure download speed the way speedtest-cli does: several connections at
+// once, ignore TCP slow start, then divide total bytes by the measured time.
 const (
-	speedURL    = "https://speed.cloudflare.com/__down?bytes=20000000"
-	speedWindow = 4 * time.Second
-	speedLimit  = 8 << 20
+	speedURL     = "https://speed.cloudflare.com/__down?bytes=100000000"
+	speedWarmup  = 2 * time.Second
+	speedWindow  = 8 * time.Second
+	speedThreads = 4
+	speedLimit   = 256 << 20
+	speedConnect = 8 * time.Second
 )
 
 type speedResult struct {
@@ -31,7 +36,12 @@ type speedResult struct {
 	Mbps         float64 `json:"mbps"`
 	Bytes        int64   `json:"bytes"`
 	Milliseconds int64   `json:"ms"`
+	Threads      int     `json:"threads"`
 	Time         int64   `json:"time"`
+}
+
+func speedTimeout() time.Duration {
+	return speedWarmup + speedWindow + speedConnect
 }
 
 func (s *service) speedProfile(ctx context.Context, a Settings, id string) ([]speedResult, error) {
@@ -156,12 +166,20 @@ func (s *service) openProfileProxies(ctx context.Context, a Settings, profile Se
 	return addresses, providers, func() { stopDiagnostic(cmd) }, nil
 }
 
+func speedTransport(base *http.Transport) *http.Transport {
+	base.DisableKeepAlives = false
+	base.MaxIdleConns = speedThreads
+	base.MaxIdleConnsPerHost = speedThreads
+	base.MaxConnsPerHost = speedThreads
+	return base
+}
+
 func (s *service) directClient(p Provider, a Settings) (*http.Client, error) {
 	roots, err := probeRoots()
 	if err != nil {
 		return nil, err
 	}
-	transport := &http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots}, DisableKeepAlives: true, Proxy: nil}
+	transport := speedTransport(&http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots}, Proxy: nil})
 	if s.listen == a.router().EditorIP {
 		src := p.sourceIP(a.router())
 		ip := net.ParseIP(src)
@@ -173,7 +191,7 @@ func (s *service) directClient(p Provider, a Settings) (*http.Client, error) {
 			return nil, fmt.Errorf("Cannot use source address %s. Add it to the container interface with the provider commands", src)
 		}
 		ln.Close()
-		dialer := &net.Dialer{Timeout: 8 * time.Second, LocalAddr: &net.TCPAddr{IP: ip}}
+		dialer := &net.Dialer{Timeout: speedConnect, LocalAddr: &net.TCPAddr{IP: ip}}
 		dns := p.DNS
 		if dns == "" {
 			dns = "1.1.1.1"
@@ -193,7 +211,7 @@ func (s *service) directClient(p Provider, a Settings) (*http.Client, error) {
 			return dialer.DialContext(ctx, network, net.JoinHostPort(host, port))
 		}
 	}
-	return &http.Client{Transport: transport, Timeout: speedWindow + 8*time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, nil
+	return &http.Client{Transport: transport, Timeout: speedTimeout(), CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, nil
 }
 
 func lookupIPv4(ctx context.Context, host, dns string, source net.IP) (string, error) {
@@ -218,8 +236,8 @@ func measureProxy(ctx context.Context, provider, addr string) speedResult {
 	if err != nil {
 		return speedResult{Provider: provider, Stage: "TLS certificate store", Time: time.Now().UnixMilli()}
 	}
-	transport := &http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots}, Proxy: http.ProxyURL(&url.URL{Scheme: "http", Host: addr}), DisableKeepAlives: true}
-	client := &http.Client{Transport: transport, Timeout: speedWindow + 8*time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	transport := speedTransport(&http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots}, Proxy: http.ProxyURL(&url.URL{Scheme: "http", Host: addr})})
+	client := &http.Client{Transport: transport, Timeout: speedTimeout(), CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	defer client.CloseIdleConnections()
 	return measureURL(ctx, provider, client, speedURL)
 }
@@ -228,46 +246,121 @@ func measureClient(ctx context.Context, provider string, client *http.Client) sp
 	return measureURL(ctx, provider, client, speedURL)
 }
 
+func waitOrDone(done <-chan struct{}, d time.Duration) bool {
+	if d <= 0 {
+		select {
+		case <-done:
+			return true
+		default:
+			return false
+		}
+	}
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-done:
+		return true
+	case <-timer.C:
+		return false
+	}
+}
+
 func measureURL(ctx context.Context, provider string, client *http.Client, target string) speedResult {
-	result := speedResult{Provider: provider, Time: time.Now().UnixMilli()}
-	ctx, cancel := context.WithTimeout(ctx, speedWindow+8*time.Second)
+	result := speedResult{Provider: provider, Threads: speedThreads, Time: time.Now().UnixMilli()}
+	ctx, cancel := context.WithTimeout(ctx, speedTimeout())
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
-	if err != nil {
-		result.Stage = "Download request"
-		return result
-	}
-	res, err := client.Do(req)
-	if err != nil {
-		result.Stage = speedFailure(err)
-		return result
-	}
-	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		result.Stage = fmt.Sprintf("HTTP %d", res.StatusCode)
-		return result
-	}
-	start := time.Now()
-	deadline := start.Add(speedWindow)
-	buf := make([]byte, 32*1024)
-	for result.Bytes < speedLimit && time.Now().Before(deadline) {
-		n, readErr := res.Body.Read(buf)
-		result.Bytes += int64(n)
-		if readErr != nil {
-			if readErr != io.EOF && result.Bytes == 0 {
-				result.Stage = "Download"
-				return result
+	var bytesRead atomic.Int64
+	var started atomic.Int64
+	var failOnce sync.Once
+	failStage := ""
+	var wg sync.WaitGroup
+	for i := 0; i < speedThreads; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+			if err != nil {
+				failOnce.Do(func() { failStage = "Download request" })
+				return
 			}
+			res, err := client.Do(req)
+			if err != nil {
+				failOnce.Do(func() { failStage = speedFailure(err) })
+				return
+			}
+			defer res.Body.Close()
+			if res.StatusCode != http.StatusOK {
+				failOnce.Do(func() { failStage = fmt.Sprintf("HTTP %d", res.StatusCode) })
+				return
+			}
+			started.CompareAndSwap(0, time.Now().UnixNano())
+			buf := make([]byte, 32*1024)
+			for bytesRead.Load() < speedLimit {
+				n, readErr := res.Body.Read(buf)
+				if n > 0 {
+					bytesRead.Add(int64(n))
+				}
+				if readErr != nil {
+					if readErr != io.EOF && bytesRead.Load() == 0 {
+						failOnce.Do(func() { failStage = "Download" })
+					}
+					return
+				}
+			}
+		}()
+	}
+	done := make(chan struct{})
+	go func() {
+		wg.Wait()
+		close(done)
+	}()
+	connectDeadline := time.Now().Add(speedConnect)
+	for started.Load() == 0 && time.Now().Before(connectDeadline) {
+		if waitOrDone(done, 20*time.Millisecond) {
 			break
 		}
 	}
-	elapsed := time.Since(start)
-	result.Milliseconds = elapsed.Milliseconds()
-	if result.Bytes == 0 || elapsed <= 0 {
-		result.Stage = "Download"
+	if started.Load() == 0 {
+		cancel()
+		wg.Wait()
+		if failStage == "" {
+			failStage = "Download"
+		}
+		result.Stage = failStage
 		return result
 	}
-	result.Mbps = float64(result.Bytes) * 8 / elapsed.Seconds() / 1e6
+	begin := time.Unix(0, started.Load())
+	finishedEarly := waitOrDone(done, time.Until(begin.Add(speedWarmup)))
+	startBytes := bytesRead.Load()
+	measureStart := time.Now()
+	if finishedEarly {
+		startBytes = 0
+		measureStart = begin
+	} else {
+		finishedEarly = waitOrDone(done, speedWindow)
+		cancel()
+	}
+	wg.Wait()
+	total := bytesRead.Load()
+	measured := total - startBytes
+	elapsed := time.Since(measureStart)
+	if finishedEarly && startBytes == 0 {
+		measured = total
+		elapsed = time.Since(begin)
+	} else if measured <= 0 && total > 0 {
+		measured = total
+		elapsed = time.Since(begin)
+	}
+	result.Bytes = measured
+	result.Milliseconds = elapsed.Milliseconds()
+	if measured <= 0 || elapsed <= 0 {
+		if failStage == "" {
+			failStage = "Download"
+		}
+		result.Stage = failStage
+		return result
+	}
+	result.Mbps = float64(measured) * 8 / elapsed.Seconds() / 1e6
 	result.Stage = "OK"
 	result.Time = time.Now().UnixMilli()
 	return result

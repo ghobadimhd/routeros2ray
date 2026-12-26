@@ -98,6 +98,8 @@ summary{cursor:pointer;font-weight:650}
 .listenerRule .actions{margin-top:8px}
 fieldset{border:1px solid var(--border);border-radius:var(--radius);padding:12px;margin:0}
 #bindings{display:flex;gap:16px;flex-wrap:wrap}
+#strategyFields{margin-top:16px;display:grid;gap:12px}
+#strategyFields .fields{margin-top:4px}
 .switch{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;padding:8px 0;border-bottom:1px solid var(--border);font-weight:550;cursor:pointer}
 .switch input{appearance:none;flex:none;width:36px;height:20px;margin:0;border-radius:10px;background:#C5CDD6;position:relative;cursor:pointer}
 .switch input:checked{background:var(--accent)}

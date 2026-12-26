@@ -121,6 +121,16 @@ assert.ok($('mapNodes').innerHTML.includes('data-open="f'+profile+'"'))
 assert.ok($('mapNodes').innerHTML.includes('data-open="pwan2"'))
 assert.ok(!$('mapNodes').innerHTML.includes('data-trace'))
 assert.equal(topologyModel(cfg,paths()).rows[0].branches[0].links.map(p=>p.id).join(','),'wan2,wan4')
+cfg.profiles[0].strategy='activeBackup'
+cfg.profiles[0].primary='wan2'
+cfg.profiles[0].maxRTT=800
+assert.equal(validStrategy(cfg.profiles[0]),true)
+assert.match(providerLabel(cfg.profiles[0]),/Default and backup/)
+cfg.profiles[0].strategy='bonding'
+assert.equal(validStrategy(cfg.profiles[0]),false)
+delete cfg.profiles[0].strategy
+delete cfg.profiles[0].primary
+delete cfg.profiles[0].maxRTT
 cfg.directProvider='wan3'
 assert.equal(directProvider().id,'wan3')
 cfg.policies[0].routes.push({kind:'ip',match:'203.0.113.4',target:'direct'})

@@ -22,7 +22,19 @@
 <p class="sub" id="profileHelp">Choose the server protocol and transport. TLS certificates are verified.</p>
 <form id="profileFields" autocomplete="off"><div class="fields">
 <label class="field full">Profile name<input id="name" type="text" required maxlength="80"></label>
-<fieldset class="full"><legend>Internet providers</legend><div id="bindings"></div><p class="hint">Select one link or balance new connections across several.</p></fieldset>
+<fieldset class="full"><legend>Internet providers</legend><div id="bindings"></div><p class="hint">Select one link, or choose how this profile uses several links.</p></fieldset>
+<div class="full" id="strategyFields" hidden>
+<label class="field">How to use providers<select id="strategy"><option value="roundRobin">Take turns</option><option value="random">Random</option><option value="leastPing">Lowest delay</option><option value="leastLoad">Most stable</option><option value="activeBackup">Default and backup</option></select></label>
+<label class="field" id="primaryField">Default provider<select id="primary"></select></label>
+<label class="switch" id="skipFailedField">Skip failed providers<input type="checkbox" id="skipFailed"></label>
+<div class="fields" id="probeFields" hidden>
+<label class="field">Probe interval (seconds)<input id="probeInterval" type="number" min="10" max="120" placeholder="10"></label>
+<label class="field" id="probeTimeoutField">Probe timeout (seconds)<input id="probeTimeout" type="number" min="1" max="15" placeholder="5"></label>
+<label class="field" id="maxRTTField">Maximum probe delay (ms)<input id="maxRTT" type="number" min="100" max="10000" placeholder="No limit"></label>
+<label class="field" id="toleranceField">Allowed probe failure rate<input id="tolerance" type="number" min="0.05" max="0.95" step="0.05" placeholder="No limit"></label>
+</div>
+<p class="hint" id="strategyHelp"></p>
+</div>
 <label class="field">Protocol<select id="proto"></select></label>
 <label class="field">Transport<select id="transport"><option value="ws">WebSocket</option><option value="tcp">TCP</option><option value="grpc">gRPC</option><option value="httpupgrade">HTTPUpgrade</option><option value="xhttp">XHTTP</option><option value="hysteria">Hysteria2</option></select></label>
 <label class="field">Server<input id="address" type="text" required></label><label class="field">Port<input id="port" type="number" min="1" max="65535" required></label>

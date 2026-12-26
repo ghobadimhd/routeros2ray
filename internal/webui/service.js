@@ -4,11 +4,21 @@ let statusRequest=0;
 function validBindings(p,providers=paths()){
  return Array.isArray(p.providers)&&p.providers.length>0&&new Set(p.providers).size===p.providers.length&&p.providers.every(id=>providers.some(x=>x.id===id));
 }
+function validStrategy(p){
+ const strategy=p.strategy||'roundRobin';
+ if(!['roundRobin','random','leastPing','leastLoad','activeBackup'].includes(strategy))return false;
+ if(p.primary&&!p.providers.includes(p.primary))return false;
+ if(p.probeInterval&&(!Number.isInteger(p.probeInterval)||p.probeInterval<10||p.probeInterval>120))return false;
+ if(p.probeTimeout&&(!Number.isInteger(p.probeTimeout)||p.probeTimeout<1||p.probeTimeout>15))return false;
+ if(p.maxRTT&&(!Number.isInteger(p.maxRTT)||p.maxRTT<100||p.maxRTT>10000))return false;
+ if(p.tolerance&&(typeof p.tolerance!=='number'||p.tolerance<0.05||p.tolerance>0.95))return false;
+ return true;
+}
 function valid(){
  if(!validRouter())return note('Check the deployed router parameters in Settings.',true);
  if(!paths().length||!validPaths(paths()))return note('Check provider addresses and interfaces.',true);
  if(cfg.directProvider&&!paths().some(p=>p.id===cfg.directProvider))return note('Choose a provider for Direct traffic.',true);
- if(!cfg.profiles.length||cfg.profiles.some(p=>!validBindings(p)||!p.name||!p.address||!p.port||!hosted&&!p.secret&&!['socks','http'].includes(p.proto)))return note('Complete each profile and choose its providers.',true);
+ if(!cfg.profiles.length||cfg.profiles.some(p=>!validBindings(p)||!validStrategy(p)||!p.name||!p.address||!p.port||!hosted&&!p.secret&&!['socks','http'].includes(p.proto)))return note('Complete each profile and choose its providers.',true);
  if(!cfg.policies.length||cfg.policies.some(p=>!p.name.trim()||!profileBy(p.profile)||!validListenerRoutes(p,cfg.profiles)))return note('Check each policy, its default profile and rules.',true);
  const ports=new Set();
  if(!cfg.listeners.length)return note('Add a listener.',true);
@@ -162,6 +172,7 @@ function useWorkingProvider(id){
  const p=profileBy(testedProfile);
  if(!p?.providers.includes(id)||!measurements.some(r=>r.provider===id&&r.stage==='OK'))return false;
  p.providers=[id];
+ delete p.strategy;delete p.primary;delete p.skipFailed;delete p.probeInterval;delete p.probeTimeout;delete p.maxRTT;delete p.tolerance;
  clearTests();
  render();
  note(p.name+' will use '+providerName(id)+' after you apply the draft.');
@@ -191,7 +202,8 @@ async function testPaths(id){
 }
 function speedText(r){
  if(r.stage!=='OK')return r.stage;
- return r.mbps.toFixed(1)+' Mbit/s · '+(r.bytes/1048576).toFixed(1)+' MiB in '+(r.ms/1000).toFixed(1)+' s';
+ const threads=r.threads?r.threads+' connections · ':'';
+ return r.mbps.toFixed(1)+' Mbit/s · '+threads+(r.bytes/1048576).toFixed(1)+' MiB in '+(r.ms/1000).toFixed(1)+' s';
 }
 async function runSpeed(title,body,label){
  if(!hosted||busyTest)return;
@@ -207,7 +219,7 @@ async function runSpeed(title,body,label){
   if(body.profile)profileSpeeds[body.profile]=rows;
   else if(body.provider)directSpeeds[body.provider]=rows[0];
   renderTopology();
-  $('testRows').innerHTML='<p>'+esc(title)+' · download from speed.cloudflare.com. This test does not change routing.</p>'+rows.map(r=>'<p>'+esc(r.provider?providerName(r.provider):title)+' · '+esc(speedText(r))+'</p>').join('');
+  $('testRows').innerHTML='<p>'+esc(title)+' · download from speed.cloudflare.com with several connections. The first 2 seconds are ignored, then speed is total bytes divided by time. This test does not change routing.</p>'+rows.map(r=>'<p>'+esc(r.provider?providerName(r.provider):title)+' · '+esc(speedText(r))+'</p>').join('');
  }catch(e){$('testRows').textContent=e.message}
  finally{busyTest=false}
 }

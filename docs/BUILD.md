@@ -26,7 +26,7 @@ The first build needs internet access. Later builds can use the files in `.cache
 | `make diagrams` | Build the diagrams from the Graphviz files in `docs/diagrams/`. |
 | `make clean` | Remove `dist/`. Keep the download cache. |
 
-`VERSION` is the number in the `VERSION` file. Each version is written to its own folder under `dist/`. For example, version 4.0.13 creates `dist/4.0.13/routeros2ray-4.0.13.tar`. A later version does not replace files from an earlier one.
+`VERSION` is the number in the `VERSION` file. Each version is written to its own folder under `dist/`. For example, version 4.0.14 creates `dist/4.0.14/routeros2ray-4.0.14.tar`. A later version does not replace files from an earlier one.
 
 The guides use the logo, screenshots and short clips in `docs/assets/`. Those files use example names. They do not contain a real setup.
 
@@ -38,7 +38,7 @@ The download list and SHA-256 checks are in `scripts/assets.py`. The app uses:
 - [v2fly GeoIP](https://github.com/v2fly/geoip/releases/tag/202612050636) for IP ranges.
 - [Iran-v2ray-rules GeoSite](https://github.com/Chocolate4U/Iran-v2ray-rules/releases/tag/202612241154) for domain lists. The app needs the Iran, private and advertising lists.
 
-The app embeds the Google Trust Services R1 and R4 public certificates for HTTPS path tests and speed tests. R1 covers the path-test host. R4 covers speed.cloudflare.com. Go also checks the system trust store when available. The build checks the archive before packing the image. When you change a version, change its SHA-256 value too. Remove only the old cached file and run `make` again. The tests use example credentials and do not connect to a VPN. To also check the route explanation with a local Xray process, run `ROUTEROS2RAY_LOOPBACK_TEST=1 make integration`. It needs permission to open a loopback TCP port.
+The app embeds the Google Trust Services R1 and R4 public certificates for HTTPS path tests and speed tests. R1 covers the path-test host. R4 covers speed.cloudflare.com. Speed tests open several download connections and measure bytes divided by time after a short warmup. Go also checks the system trust store when available. The build checks the archive before packing the image. When you change a version, change its SHA-256 value too. Remove only the old cached file and run `make` again. The tests use example credentials and do not connect to a VPN. To also check the route explanation with a local Xray process, run `ROUTEROS2RAY_LOOPBACK_TEST=1 make integration`. It needs permission to open a loopback TCP port.
 
 For a build without downloads, provide the ARM64 ZIP and a folder with `geoip.dat` and `geosite.dat`. For the full test suite, also provide the native Xray binary.
 
